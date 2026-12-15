@@ -129,6 +129,8 @@ namespace FxSound
         obj->setProperty("device_name", device_config.device_name);
         obj->setProperty("preset", device_config.preset);
         obj->setProperty("device_form_factor", device_config.device_form_factor);
+        if (device_config.alias.isNotEmpty())
+            obj->setProperty("alias", device_config.alias);
 
         return juce::var(obj);
     }
@@ -143,6 +145,7 @@ namespace FxSound
             device_config.device_name = obj->getProperty("device_name").toString();
             device_config.preset = obj->getProperty("preset").toString();
             device_config.device_form_factor = obj->getProperty("device_form_factor").toString();
+            device_config.alias = obj->getProperty("alias").toString();
         }
 
         return device_config;

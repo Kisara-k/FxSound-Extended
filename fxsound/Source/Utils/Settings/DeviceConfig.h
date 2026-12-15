@@ -30,6 +30,9 @@ namespace FxSound
         juce::String device_name;
         juce::String preset;
         juce::String device_form_factor;
+        juce::String alias; // Optional nickname shown instead of device_name; empty when none
+
+        juce::String getDisplayName() const { return alias.isNotEmpty() ? alias : device_name; }
 
         static void initDeviceConfigs(Settings& settings, std::vector<SoundDevice>& sound_devices);
         static void updateDeviceConfigs(Settings& settings, const std::vector<SoundDevice>& sound_devices);

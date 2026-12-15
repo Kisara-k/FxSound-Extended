@@ -61,6 +61,8 @@ of own presets, and hides the ones they never use. Independent check: AC11 to AC
 | R14 | P2 | A title bar toggle (Device presets, on by default, remembered) must make each output device remember the last preset chosen on it and load it when switching to that device; when off, switching devices keeps the current preset. Turning it on must not change the current sound. | S6 |
 | R15 | P2 | Settings must open as a separate-looking rounded panel beside the main window with a small gap (on its right, or its left when the screen has no room), matching its height and moving, minimizing and hiding with it; the gear toggles the panel and shows the accent colour while it is open; the main window stays fully usable while settings is open; an option lets the panel float detached instead. | S6 |
 | R16 | P2 | The output device preference list must be reordered by dragging rows, with the other rows sliding aside as the dragged row passes them; Shift+Up and Shift+Down still move the selected row, and Esc cancels a drag. | S6 |
+| R17 | P2 | The Audio settings page must use the height of the settings panel for the device list (no fixed height; the list scrolls only when its rows need more). | S6 |
+| R18 | P2 | A device can be given a nickname from its row (right-click: set, edit or remove; F2 edits). A nicknamed row shows the nickname with the real device name beneath in small text, and the nickname replaces the name on the main window device tiles (the real name stays in the tooltip), the tray menu and tray tooltip, and the output-switch message. Removing it restores the real name. | S6 |
 
 ## Non-functional requirements
 | Id | Requirement | Measure |
@@ -124,6 +126,10 @@ of own presets, and hides the ones they never use. Independent check: AC11 to AC
   Check: run the app, screenshots.
 - [ ] AC17 (R16): Dragging a device row past another moves the other row aside during the drag and saves the new order on release (`device_configs` order changes); Esc during a drag restores the order.
   Check: run the app, drag, read `device_configs`.
+- [ ] AC18 (R17): With the settings panel at its normal size and more than five devices in the list, the list extends to near the bottom of the panel above the "Prioritize new output devices" switch and no empty band remains below it.
+  Check: run the app, screenshot the Audio page.
+- [ ] AC19 (R18): Right-clicking a device row offers "Set nickname..." ("Edit nickname..." and "Remove nickname" when it has one); saving shows the nickname with the real name beneath it, and the same nickname appears on that device's tile in the main window and survives a restart (`alias` in `device_configs`); removing it restores the real name.
+  Check: run the app, set, edit, remove, restart, read `device_configs`.
 
 ## Open questions
 - None.

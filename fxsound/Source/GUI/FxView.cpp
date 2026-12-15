@@ -124,7 +124,7 @@ void FxView::modelChanged(FxModel::Event model_event)
 		int id = 1;
 		for (auto device : output_devices)
 		{
-			endpoint_list_.addItem(device.deviceFriendlyName.c_str(), id);
+			endpoint_list_.addItem(FxController::getInstance().getOutputDisplayName(device.deviceFriendlyName.c_str()), id);
 			if (device.deviceNumChannel < 2)
 			{
 				endpoint_list_.setItemEnabled(id, false);

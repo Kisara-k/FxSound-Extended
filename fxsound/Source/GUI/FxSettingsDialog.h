@@ -108,6 +108,11 @@ private:
 		SettingsPane(String name);
 		~SettingsPane() = default;
 
+		// A pane that is as tall as the page area (its own list scrolls) instead of as tall as its content;
+		// it is never shorter than getMinimumHeight().
+		virtual bool fillsPageHeight() const { return false; }
+		virtual int getMinimumHeight() const { return 0; }
+
 	protected:
         void paint(Graphics& g) override;
 
@@ -202,8 +207,13 @@ private:
 		void resized() override;
 		void paint(Graphics& g) override;
 
+		bool fillsPageHeight() const override { return true; }
+		int getMinimumHeight() const override { return CONTENT_Y + SECTION_TITLE_HEIGHT + HINT_HEIGHT + 4 + MIN_LIST_HEIGHT + 10 + TOGGLE_BUTTON_HEIGHT + BOTTOM_MARGIN; }
+
 	private:
-		static constexpr int OUTPUT_PREFERENCE_HEIGHT = 236; // Five rows, then it scrolls
+		static constexpr int MIN_LIST_HEIGHT = 130; // About three rows, then the list scrolls
+		static constexpr int BOTTOM_MARGIN = 16;
+		static constexpr int HINT_HEIGHT = 48; // Three lines of hint text
 
 		void setText();
 

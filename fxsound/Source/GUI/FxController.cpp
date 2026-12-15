@@ -1241,7 +1241,7 @@ void FxController::setOutput(const String output_device_id, bool notify)
 			if (output_device_id == sound_device.pwszID.c_str())
 			{
 				output_found = true;
-				String message = TRANS("Output: ") + sound_device.deviceFriendlyName.c_str();
+				String message = TRANS("Output: ") + getOutputDisplayName(sound_device.deviceFriendlyName.c_str());
 
 				auto device_changed = getOutputName() != sound_device.deviceFriendlyName.c_str();
 				FxModel::getModel().setSelectedOutput(sound_device, notify);
@@ -2935,6 +2935,34 @@ juce::Array<DeviceConfig> FxController::getDeviceConfigs()
 void FxController::saveDeviceConfigs(const juce::Array<DeviceConfig>& device_configs)
 {
 	DeviceConfig::saveDeviceConfigs(settings_, "device_configs", device_configs);
+}
+
+String FxController::getOutputDisplayName(const String& output_device_name)
+{
+	auto device_config = DeviceConfig::getDeviceConfig(settings_, output_device_name);
+	return device_config.alias.isNotEmpty() ? device_config.alias : output_device_name;
+}
+
+void FxController::setOutputAlias(const String& output_device_name, const String& alias)
+{
+	auto new_alias = alias.trim().substring(0, 64);
+	if (new_alias == output_device_name)
+		new_alias = {};
+
+	auto device_configs = DeviceConfig::loadDeviceConfigs(settings_, "device_configs");
+	for (auto& device_config : device_configs)
+	{
+		if (device_config.device_name == output_device_name)
+		{
+			if (device_config.alias == new_alias)
+				return;
+
+			device_config.alias = new_alias;
+			DeviceConfig::saveDeviceConfigs(settings_, "device_configs", device_configs);
+			refreshOutputList(); // Main window tiles and the settings list pick the new name up
+			return;
+		}
+	}
 }
 
 bool FxController::isOutputDeviceConnected(const String& output_device_name)

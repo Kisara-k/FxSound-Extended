@@ -84,7 +84,7 @@ void FxSystemTrayView::setStatus(bool power, bool processing)
 	wcscat_s(tool_tip, 1024, L"\n\n");
     wcscat_s(tool_tip, 1024, String(TRANS("Output: ")).toWideCharPointer());
     auto& model = FxModel::getModel();
-	String output_device_name = model.getSelectedOutput().deviceFriendlyName.c_str();
+	String output_device_name = FxController::getInstance().getOutputDisplayName(model.getSelectedOutput().deviceFriendlyName.c_str());
 	wcscat_s(tool_tip, 1024, output_device_name.toWideCharPointer());
 
     NOTIFYICONDATA nid = { sizeof(nid) };
@@ -360,7 +360,7 @@ void FxSystemTrayView::addOutputDeviceMenu(PopupMenu* context_menu)
     auto id = OUTPUT_MENU_ID_START;
     for (auto device : output_devices)
     {
-        PopupMenu::Item menu_item(getTruncatedText(device.deviceFriendlyName.c_str(), 30));
+        PopupMenu::Item menu_item(getTruncatedText(FxController::getInstance().getOutputDisplayName(device.deviceFriendlyName.c_str()), 30));
         menu_item.setID(id);
         if (device.deviceNumChannel < 2)
         {

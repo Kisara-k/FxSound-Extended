@@ -331,6 +331,8 @@ void FxProView::updateOutputGrid()
 	auto selected = model.getSelectedOutputIndex();
 	auto selected_unavailable = endpoint_list_.getError();
 
+	auto device_configs = FxController::getInstance().getDeviceConfigs();
+
 	Array<FxTileGrid::Tile> tiles;
 	auto index = 0;
 	for (auto& device : model.getOutputDevices())
@@ -338,6 +340,15 @@ void FxProView::updateOutputGrid()
 		FxTileGrid::Tile tile;
 		tile.id = index;
 		tile.text = device.deviceFriendlyName.c_str();
+		for (auto& device_config : device_configs)
+		{
+			if (device_config.device_name == tile.text && device_config.alias.isNotEmpty())
+			{
+				tile.tooltip = device_config.alias + " (" + tile.text + ")"; // The tile shows the nickname
+				tile.text = device_config.alias;
+				break;
+			}
+		}
 		tile.selected = index == selected;
 		tile.available = device.deviceNumChannel >= 2 && !(tile.selected && selected_unavailable);
 		tiles.add(tile);

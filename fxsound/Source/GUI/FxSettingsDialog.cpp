@@ -401,6 +401,12 @@ void FxSettingsDialog::SettingsComponent::layoutPage()
 
 	// Lay the page out at its full height, then make it at least as tall as the view
 	auto width = page_viewport_.getWidth() - 8;
+	if (auto* settings_pane = dynamic_cast<SettingsPane*>(pane); settings_pane != nullptr && settings_pane->fillsPageHeight())
+	{
+		pane->setSize(width, jmax(page_viewport_.getHeight(), settings_pane->getMinimumHeight()));
+		return;
+	}
+
 	pane->setSize(width, 2000);
 	auto bottom = 0;
 	for (auto* child : pane->getChildren())
@@ -961,9 +967,11 @@ void FxSettingsDialog::AudioSettingsPane::resized()
 
 	auto width = getWidth() - X_MARGIN * 2 - 10;
 	output_preference_title_.setBounds(X_MARGIN, CONTENT_Y, width, SECTION_TITLE_HEIGHT);
-	output_preference_hint_.setBounds(X_MARGIN, output_preference_title_.getBottom(), width, 32);
+	output_preference_hint_.setBounds(X_MARGIN, output_preference_title_.getBottom(), width, HINT_HEIGHT);
 	int y = output_preference_hint_.getBottom() + 4;
-	output_preference_.setBounds(X_MARGIN, y, width, OUTPUT_PREFERENCE_HEIGHT);
+	// The list takes the height the toggle and the bottom margin leave
+	auto list_height = jmax(MIN_LIST_HEIGHT, getHeight() - y - 10 - TOGGLE_BUTTON_HEIGHT - BOTTOM_MARGIN);
+	output_preference_.setBounds(X_MARGIN, y, width, list_height);
 
     y = output_preference_.getBottom() + 10;
     prioritize_new_output_toggle_.setBounds(X_MARGIN, y, width, TOGGLE_BUTTON_HEIGHT);
@@ -985,7 +993,7 @@ void FxSettingsDialog::AudioSettingsPane::setText()
 	output_preference_title_.setFont(theme.getNormalFont());
 	output_preference_title_.setText(TRANS("Output Device Preference"), NotificationType::dontSendNotification);
 	output_preference_hint_.setFont(theme.getSmallFont());
-	output_preference_hint_.setText(TRANS("Drag a device to change its priority, or select it and press Shift+Up or Shift+Down. Each device can have its own preset."), NotificationType::dontSendNotification);
+	output_preference_hint_.setText(TRANS("Drag a device to change its priority, or select it and press Shift+Up or Shift+Down. Each device can have its own preset. Right-click a device to give it a nickname."), NotificationType::dontSendNotification);
 
 	prioritize_new_output_toggle_.setButtonText(TRANS("Prioritize new output devices"));
 }

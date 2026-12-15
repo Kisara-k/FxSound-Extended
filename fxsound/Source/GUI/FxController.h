@@ -143,6 +143,8 @@ public:
 	int compareOutputDevicePriority(const String& output_device_name1, const String& output_device_name2, const juce::Array<DeviceConfig>& device_configs);
 	void refreshOutputList();
 	const String& getOutputName();
+	String getOutputDisplayName(const String& output_device_name); // The device's nickname, else its name
+	void setOutputAlias(const String& output_device_name, const String& alias); // Empty alias removes the nickname
     void setOutputName(const String& output_device_name);
     bool isNewOutputPrioritized();
     void setNewOutputPrioritized(bool prioritize_new_devices);

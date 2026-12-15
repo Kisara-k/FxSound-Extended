@@ -53,7 +53,8 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FxOutputPreferenceListModel)
 };
 
-// One device: drag handle, name, its preset and, for a device no longer present, a remove button.
+// One device: drag handle, name (its nickname with the real name beneath, when it has one), its preset
+// and, for a device no longer present, a remove button.
 // The whole row is a drag handle except the preset list and the remove button.
 class FxOutputDeviceRow : public Component, public SettableTooltipClient
 {
@@ -63,6 +64,8 @@ public:
 
     int getIndex() const { return index_; }
     void setLifted(bool lifted);
+    void promptNickname(); // Call-out to set, edit or clear the device's nickname
+    void showMenu();       // Right-click menu: set, edit or remove the nickname
 
     float current_y = 0.0f; // Animated position in the list
 
@@ -99,7 +102,7 @@ private:
 
 // Output device priority list. Rows are reordered by dragging: the dragged row follows the pointer
 // and the others slide aside as it passes them (a 5 px threshold keeps clicks as clicks); the order
-// is saved on release and Esc cancels. Shift+Up and Shift+Down move the selected row.
+// is saved on release and Esc cancels. Shift+Up and Shift+Down move the selected row; F2 edits its nickname.
 class FxOutputPreference : public Component, private Timer, private AsyncUpdater
 {
 public:

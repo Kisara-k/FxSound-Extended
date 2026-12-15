@@ -47,10 +47,17 @@ processes it. `JuceLibraryCode/` is committed, so Projucer is only needed to cha
 Settings in `HKCU\Software\DFX`; autostart in `HKCU\...\Run`; user presets as `.fac` files in the
 user's FxSound folder; built-in presets in `Factsoft\` next to the exe's working directory.
 
+## Device nicknames (fork)
+`DeviceConfig::alias` (optional, in the `device_configs` JSON; devices stay keyed by `device_name`) is the
+nickname. `FxController::getOutputDisplayName` and `setOutputAlias` are the only readers and writer of
+it outside the settings list; setting one saves the configs and calls `refreshOutputList`, so the
+main window tiles, tray menu and the settings list all rebuild from the same model event.
+
 ## Settings window (fork)
 The gear button (and Alt+Enter) toggles one `FxSettingsDialog`, owned by `FxMainWindow` and created
 on first use; the tray menu calls `FxSettingsDialog::show`, which shows the main window and opens it.
-Pages: Presets (preset actions formerly in the menu, factory reset), Audio (output preference),
+Pages: Presets (preset actions formerly in the menu, factory reset), Audio (output preference; the page
+fills the panel height and the device list takes what the toggle leaves),
 Appearance (theme, accent colour, always on top, attach settings), General, About (version, support,
 updates, donate). It is not modal. It goes on the desktop as a window owned by the main window
 (JUCE 9 `DesktopWindowOptions::withAssociatedComponent`; plain `addToDesktop(0)` on older JUCE), so

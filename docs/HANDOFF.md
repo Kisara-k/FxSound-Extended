@@ -1,7 +1,7 @@
 ---
-updated: 2026-12-15
+updated: 2026-12-16
 branch: main
-history: [2026-12-15-fork-main-tracks-upstream-plus-workspace-docs-on, 2026-12-15-local-clone-is-a-blob-less-partial-clone, 2026-12-15-upstream-claude-md-over-budget, 2026-12-15-juce-in-shared-cache, 2026-12-15-accent-hue-rotation]
+history: [2026-12-15-fork-main-tracks-upstream-plus-workspace-docs-on, 2026-12-15-local-clone-is-a-blob-less-partial-clone, 2026-12-15-upstream-claude-md-over-budget, 2026-12-15-juce-in-shared-cache, 2026-12-15-accent-hue-rotation, 2026-12-16-device-nicknames]
 plan: docs/PLAN.md
 ---
 
@@ -35,6 +35,8 @@ and M1 still needs AC2 (both manual).
   mouse; Delete of several own presets; tray menu without hidden presets; next/previous shortcuts.
 
 ## Done since last handoff
+- Device nicknames (R18) and a full-height Audio device list (R17): built and compiled; not yet run (the
+  owner's FxSound was running from `bin\x64`, so the exe could not be refreshed). AC18 and AC19 are open.
 - `FxTileGrid` (new file, registered in both vcxproj, filters and .jucer files).
 - `FxModel::Preset::hidden`, setting `hidden_presets`; `FxController::undoPreset(int)`,
   `deletePresets`, `setPresetsHidden`, `loadPresetAfterReload` (fixes a wrong-preset auto-save after
