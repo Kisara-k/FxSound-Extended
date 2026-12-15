@@ -152,6 +152,11 @@ public:
 	Colour getAccentColour();
 	void setAccentColour(Colour accent); // transparentBlack restores the theme's accent
 
+	// Device presets: when on, each output device remembers the last preset chosen on it and
+	// switching to that device loads it; when off, switching devices keeps the current preset.
+	bool isDevicePresetsEnabled() const { return device_presets_; }
+	void setDevicePresetsEnabled(bool enabled);
+
 	bool isAlwaysOnTop();
 	void setAlwaysOnTop(bool always_on_top);
 
@@ -329,6 +334,13 @@ private:
 	bool minimize_tip_;
 	bool survey_tip_;
 	StringArray hidden_presets_;
+	bool device_presets_ = true;
+	bool applying_device_preset_ = false;
+
+	void applyDevicePreset();    // After the output changed: load its preset, or remember the current one for it
+	void rememberDevicePreset(); // Record the selected preset as the current output's preset
+	void renameDevicePresets(const String& old_name, const String& new_name);
+	static void notifyDeviceConfigsChanged();
 
 	DWORD session_id_;
 

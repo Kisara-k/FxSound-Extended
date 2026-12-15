@@ -70,6 +70,64 @@ FxMainWindow::FxMainWindow() : power_button_(L"powerButton"), resize_button_(L"r
 	addToolbarButton(&resize_button_);
 	addToolbarButton(&power_button_);
 	addToolbarButton(&settings_button_);
+
+	device_preset_button_.setSize(BUTTON_WIDTH, BUTTON_WIDTH);
+	device_preset_button_.addListener(this);
+	addToolbarButton(&device_preset_button_);
+}
+
+FxMainWindow::DevicePresetButton::DevicePresetButton() : Button("devicePresetsButton")
+{
+	setMouseCursor(MouseCursor::PointingHandCursor);
+	setWantsKeyboardFocus(true);
+	setTitle(TRANS("Device presets"));
+	updateState();
+}
+
+void FxMainWindow::DevicePresetButton::updateState()
+{
+	auto on = FxController::getInstance().isDevicePresetsEnabled();
+	setToggleState(on, NotificationType::dontSendNotification);
+	setTooltip(on ? TRANS("Device presets: on. Each output device keeps its own preset, and switching devices loads it. Click to turn off.")
+		: TRANS("Device presets: off. Switching devices keeps the current preset. Click to turn on."));
+	repaint();
+}
+
+void FxMainWindow::DevicePresetButton::paintButton(Graphics& g, bool highlighted, bool down)
+{
+	auto on = getToggleState();
+	Colour colour;
+	if (on)
+		colour = Colour(FXCOLOR(ImageButton)).withAlpha(1.0f);
+	else if (highlighted || down)
+		colour = Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f);
+	else
+		colour = Colour(FXCOLOR(DefaultText)).withAlpha(0.8f);
+	if (on && (highlighted || down))
+		colour = colour.brighter(0.25f);
+
+	// Headphones: a headband arc over two ear cups, filling the button like the power icon
+	auto area = getLocalBounds().toFloat().reduced(1.0f);
+	auto stroke = 1.7f;
+	auto radius = area.getWidth() / 2.0f - stroke / 2.0f;
+	auto centre_y = area.getY() + radius + stroke / 2.0f;
+
+	Path band;
+	band.addCentredArc(area.getCentreX(), centre_y, radius, radius, 0.0f, -MathConstants<float>::halfPi, MathConstants<float>::halfPi, true);
+	g.setColour(colour);
+	g.strokePath(band, PathStrokeType(stroke, PathStrokeType::curved, PathStrokeType::rounded));
+
+	auto cup_width = area.getWidth() * 0.28f;
+	auto cup_top = centre_y + 0.5f;
+	auto cup_height = area.getBottom() - cup_top;
+	g.fillRoundedRectangle(area.getX(), cup_top, cup_width, cup_height, 2.0f);
+	g.fillRoundedRectangle(area.getRight() - cup_width, cup_top, cup_width, cup_height, 2.0f);
+
+	if (hasKeyboardFocus(false))
+	{
+		g.setColour(Colour(FXCOLOR(HighlightedText)).withAlpha(0.4f));
+		g.drawRoundedRectangle(getLocalBounds().toFloat().expanded(0.0f), 3.0f, 1.0f);
+	}
 }
 
 FxMainWindow::~FxMainWindow()
@@ -312,6 +370,12 @@ void FxMainWindow::buttonClicked(Button* button)
 	else if (button == &settings_button_)
 	{
 		showSettings();
+	}
+	else if (button == &device_preset_button_)
+	{
+		auto& controller = FxController::getInstance();
+		controller.setDevicePresetsEnabled(!controller.isDevicePresetsEnabled());
+		device_preset_button_.updateState();
 	}
 	else if (button == &resize_button_)
 	{

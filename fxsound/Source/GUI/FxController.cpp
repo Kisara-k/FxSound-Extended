@@ -197,6 +197,7 @@ FxController::FxController() : message_window_(L"FxSoundHotkeys", (WNDPROC)event
 	hide_notifications_ = settings_.getBool("hide_notifications");
 	auto_updates_ = settings_.getBool("automatic_updates", true);
 	hidden_presets_ = StringArray::fromLines(settings_.getString("hidden_presets"));
+	device_presets_ = settings_.getBool("device_presets", true);
 	hidden_presets_.removeEmptyStrings();
 
 	SetWindowLongPtr(message_window_.getHandle(), GWLP_USERDATA, (LONG_PTR)this);
@@ -1122,12 +1123,109 @@ bool FxController::setPreset(int selected_index, bool notify)
 		}
 	}
 
+	if (!applying_device_preset_)
+	{
+		rememberDevicePreset();
+	}
+
 	if (notify && FxModel::getModel().getPowerState())
 	{
 		model.pushMessage(TRANS("Preset: ") + model.getPreset(selected_index).name);
 	}
 
 	return true;
+}
+
+void FxController::setDevicePresetsEnabled(bool enabled)
+{
+	if (device_presets_ == enabled)
+		return;
+
+	device_presets_ = enabled;
+	settings_.setBool("device_presets", enabled);
+
+	// Turning it on keeps the sound as it is: the current device takes the current preset
+	rememberDevicePreset();
+
+	FxModel::getModel().pushMessage(enabled ? TRANS("Device presets on: each device keeps its own preset")
+		: TRANS("Device presets off: switching devices keeps the preset"));
+}
+
+void FxController::applyDevicePreset()
+{
+	if (!device_presets_)
+		return;
+
+	auto device_config = DeviceConfig::getDeviceConfig(settings_, getOutputName());
+	auto loaded = false;
+	if (device_config.preset.isNotEmpty())
+	{
+		applying_device_preset_ = true;
+		loaded = setPreset(device_config.preset, false);
+		applying_device_preset_ = false;
+	}
+
+	if (!loaded)
+	{
+		// New device, or its preset is gone: it starts with the preset in use
+		rememberDevicePreset();
+	}
+}
+
+void FxController::rememberDevicePreset()
+{
+	if (!device_presets_)
+		return;
+
+	auto device_name = getOutputName();
+	auto& model = FxModel::getModel();
+	auto preset_name = model.getPreset(model.getSelectedPreset()).name;
+	if (device_name.isEmpty() || preset_name.isEmpty())
+		return;
+
+	auto device_configs = DeviceConfig::loadDeviceConfigs(settings_, "device_configs");
+	for (auto& device_config : device_configs)
+	{
+		if (device_config.device_name == device_name)
+		{
+			if (device_config.preset != preset_name)
+			{
+				device_config.preset = preset_name;
+				DeviceConfig::saveDeviceConfigs(settings_, "device_configs", device_configs);
+				notifyDeviceConfigsChanged();
+			}
+			return;
+		}
+	}
+}
+
+void FxController::renameDevicePresets(const String& old_name, const String& new_name)
+{
+	auto device_configs = DeviceConfig::loadDeviceConfigs(settings_, "device_configs");
+	auto changed = false;
+	for (auto& device_config : device_configs)
+	{
+		if (device_config.preset == old_name)
+		{
+			device_config.preset = new_name;
+			changed = true;
+		}
+	}
+
+	if (changed)
+	{
+		DeviceConfig::saveDeviceConfigs(settings_, "device_configs", device_configs);
+		notifyDeviceConfigsChanged();
+	}
+}
+
+void FxController::notifyDeviceConfigsChanged()
+{
+	// Later, so a settings row that started the change isn't rebuilt inside its own callback
+	MessageManager::callAsync([]() {
+		if (DeviceConfig::onDeviceConfigsUpdate)
+			DeviceConfig::onDeviceConfigsUpdate();
+	});
 }
 
 void FxController::setOutput(const String output_device_id, bool notify)
@@ -1145,22 +1243,21 @@ void FxController::setOutput(const String output_device_id, bool notify)
 				output_found = true;
 				String message = TRANS("Output: ") + sound_device.deviceFriendlyName.c_str();
 
-				if (getOutputName() != sound_device.deviceFriendlyName.c_str())
-				{
-					// Auto-select preset for the output device
-					auto device_config = DeviceConfig::getDeviceConfig(settings_, sound_device.deviceFriendlyName.c_str());
-					if (device_config.preset.isNotEmpty())
-					{
-						setPreset(device_config.preset, false);
-
-						if (FxModel::getModel().getPowerState())
-						{
-							message += "\n" + TRANS("Preset: ") + device_config.preset;
-						}
-					}
-				}
+				auto device_changed = getOutputName() != sound_device.deviceFriendlyName.c_str();
 				FxModel::getModel().setSelectedOutput(sound_device, notify);
 				setOutputName(sound_device.deviceFriendlyName.c_str());
+
+				if (device_changed && device_presets_)
+				{
+					// Auto-select the preset for the output device
+					auto previous_preset = FxModel::getModel().getSelectedPreset();
+					applyDevicePreset();
+					auto& model = FxModel::getModel();
+					if (model.getSelectedPreset() != previous_preset && model.getPowerState())
+					{
+						message += "\n" + TRANS("Preset: ") + model.getPreset(model.getSelectedPreset()).name;
+					}
+				}
 
 				if (!isTimerRunning())
 				{
@@ -1298,6 +1395,7 @@ void FxController::renamePreset(const String& new_name)
 			hidden_presets_.add(new_name);
 			saveHiddenPresets();
 		}
+		renameDevicePresets(preset.name, new_name);
 
 		initPresets();
 
@@ -1920,11 +2018,7 @@ void FxController::selectProcessingOutput(std::vector<SoundDevice>& sound_device
 					setOutputName(sound_device.deviceFriendlyName.c_str());
 					FxModel::getModel().setSelectedOutput(sound_device);
 
-					auto device_config = DeviceConfig::getDeviceConfig(settings_, getOutputName());
-					if (device_config.preset.isNotEmpty())
-					{
-						setPreset(device_config.preset, false);
-					}
+					applyDevicePreset();
 
 					break;
 				}
@@ -1986,11 +2080,7 @@ void FxController::syncOutputWithSystemDefault(std::vector<SoundDevice>& sound_d
 			setOutputName(output_device.deviceFriendlyName.c_str());
 			FxModel::getModel().setSelectedOutput(output_device);
 
-			auto device_config = DeviceConfig::getDeviceConfig(settings_, getOutputName());
-			if (device_config.preset.isNotEmpty())
-			{
-				setPreset(device_config.preset, false);
-			}
+			applyDevicePreset();
 
 			default_device_found = true;
 			break;

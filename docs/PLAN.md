@@ -16,7 +16,7 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 | M1 | Build and run the app from this checkout | R1, R2, R5, AC1, AC2, AC5 | active | none (tasks below) |
 | M2 | Settings window: gear button, reorganized pages, accent colour | R6 to R9, AC7 to AC10 | active | none (tasks below) |
 | M3 | First upstream contribution | R4, AC4 | planned | none yet |
-| M4 | Compact title bar, preset and device tiles, hidden and unlimited presets | R10 to R13, AC11 to AC14 | active | none (tasks below) |
+| M4 | Compact title bar, preset and device tiles, hidden and unlimited presets, device presets toggle | R10 to R14, AC11 to AC15 | active | none (tasks below) |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
 

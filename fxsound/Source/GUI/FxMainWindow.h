@@ -53,6 +53,17 @@ public:
 private:
     static constexpr int BUTTON_WIDTH = 18;
 
+    // Title bar toggle for device presets: headphones, in the accent colour when on
+    class DevicePresetButton : public Button
+    {
+    public:
+        DevicePresetButton();
+        void updateState();
+    private:
+        void paintButton(Graphics& g, bool highlighted, bool down) override;
+    };
+
+
     void showSettings();
     void buttonClicked(Button* button) override;
     void mouseEnter(const MouseEvent&) override;
@@ -68,6 +79,7 @@ private:
     DrawableButton resize_button_;
     DrawableButton minimize_button_;
     DrawableButton settings_button_;
+    DevicePresetButton device_preset_button_;
     BubbleMessageComponent help_bubble_;
 
     std::unique_ptr<Drawable> settings_image_;

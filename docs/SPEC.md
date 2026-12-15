@@ -57,6 +57,7 @@ of own presets, and hides the ones they never use. Independent check: AC11 to AC
 | R10 | P2 | The title bar must be compact: lower than before, smaller and subdued logo (darker in the dark theme, lighter in the light theme), smaller icons, and no line under it. | S6 |
 | R11 | P2 | The Pro view must show presets and output devices as always-visible selectable tile grids instead of dropdowns (devices in two columns); the grids take as many rows as needed up to four, then scroll; every preset with unsaved changes shows a star, and its right-click menu offers save, save as new, undo (whether or not that preset is selected), rename, hide and delete; a "+" tile saves the current sound as a new named preset. | S6 |
 | R12 | P2 | There must be no limit on the number of the user's own presets. | S6 |
+| R14 | P2 | A title bar toggle (Device presets, on by default, remembered) must make each output device remember the last preset chosen on it and load it when switching to that device; when off, switching devices keeps the current preset. Turning it on must not change the current sound. | S6 |
 | R13 | P2 | The settings Presets page must list all presets with multiple selection; selected presets can be hidden and shown again, and selected own presets deleted. Hidden presets are left out of the main window, the tray menu and the next/previous preset shortcuts (the selected preset always stays listed), and stay hidden after a restart and a rename. | S6 |
 
 ## Non-functional requirements
@@ -114,6 +115,9 @@ of own presets, and hides the ones they never use. Independent check: AC11 to AC
 - [ ] AC14 (R13): Hiding two presets from the settings list removes them from the main window tiles
   and the tray menu; showing them restores them; the hidden set survives a restart.
   Check: run the app, screenshots, restart.
+- [x] AC15 (R14): With device presets on, choosing a preset on one device and switching away and
+  back restores it, and a device with no preset keeps the current one; with it off, switching
+  devices keeps the current preset. Check: run the app, switch devices, read `device_configs`.
 
 ## Open questions
 - None.

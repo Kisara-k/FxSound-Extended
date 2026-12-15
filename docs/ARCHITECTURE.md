@@ -69,6 +69,15 @@ right-click menu (save, save as new, undo, rename, hide, delete) and the "+" til
 `FxProView`; save-as-new and rename first select that preset, then ask for a name in a `CallOutBox`.
 Device tiles refresh their own highlight after `setOutput(index, false)`, which does not notify.
 
+Device presets build on upstream's per-device `DeviceConfig::preset` (setting `device_configs`,
+also edited on the settings Audio page). The setting `device_presets` (default on) gates every place
+that applies it (`FxController::applyDevicePreset`, called after the output changes). While on,
+every successful `setPreset` records the selected preset for the current output
+(`rememberDevicePreset`), except while a device preset is being applied; a device with no preset, or
+a deleted one, takes the current preset. Renames carry over. The settings list hears of changes
+through `DeviceConfig::onDeviceConfigsUpdate`, posted asynchronously so a settings row is never
+rebuilt inside its own callback. The title bar toggle is `FxMainWindow::DevicePresetButton`.
+
 ## Cross-cutting concerns
 Real-time safety in `dsp/` and `audiopassthru/` (SPEC N1). No logging framework; diagnostics through
 `fxdiag`. The app runs per user and needs no elevation.
