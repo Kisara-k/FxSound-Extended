@@ -19,194 +19,19 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "FxController.h"
 #include "FxOutputPreference.h"
 
-FxOutputDeviceRow::FxOutputDeviceRow(FxOutputPreferenceListModel& model) : up_button_("up", DrawableButton::ImageFitted), down_button_("down", DrawableButton::ImageFitted), remove_button_("remove", DrawableButton::ImageFitted), output_preference_list_model_(model)
-{
-    setInterceptsMouseClicks(false, true);
-
-    up_image_ = Drawable::createFromImageData(FXIMAGE(ArrowUp), FXIMAGESIZE(ArrowUp));
-    down_image_ = Drawable::createFromImageData(FXIMAGE(ArrowDown), FXIMAGESIZE(ArrowDown));
-    up_selected_image_ = Drawable::createFromImageData(FXIMAGE(ArrowUpSelected), FXIMAGESIZE(ArrowUpSelected));
-    down_selected_image_ = Drawable::createFromImageData(FXIMAGE(ArrowDownSelected), FXIMAGESIZE(ArrowDownSelected));
-    remove_image_ = Drawable::createFromImageData(FXIMAGE(RemoveButton), FXIMAGESIZE(RemoveButton));
-
-    up_button_.setMouseCursor(MouseCursor::PointingHandCursor);
-    up_button_.setSize(BUTTON_WIDTH, BUTTON_WIDTH);
-    up_button_.setImages(up_image_.get(), up_selected_image_.get(), up_image_.get());
-    up_button_.setWantsKeyboardFocus(true);
-    up_button_.onClick = [this]() {
-        output_preference_list_model_.moveRowUp(row_index_);
-        };
-
-    down_button_.setMouseCursor(MouseCursor::PointingHandCursor);
-    down_button_.setSize(BUTTON_WIDTH, BUTTON_WIDTH);
-    down_button_.setImages(down_image_.get(), down_selected_image_.get(), down_image_.get());
-    down_button_.setWantsKeyboardFocus(true);
-    down_button_.onClick = [this]() {
-        output_preference_list_model_.moveRowDown(row_index_);
-        };
-
-    remove_button_.setMouseCursor(MouseCursor::PointingHandCursor);
-    remove_button_.setSize(BUTTON_WIDTH, BUTTON_WIDTH);
-    remove_button_.setImages(remove_image_.get(), remove_image_.get());
-    remove_button_.setWantsKeyboardFocus(true);
-    remove_button_.onClick = [this]() {
-        output_preference_list_model_.deleteRow(row_index_);
-        };
-
-    preset_list_.setColour(ComboBox::ColourIds::backgroundColourId, Colour(FXCOLOR(WidgetBackground)).withAlpha(1.0f));
-    preset_list_.setColour(ComboBox::ColourIds::outlineColourId, Colour(FXCOLOR(RowOutline)).withAlpha(1.0f));
-    preset_list_.setColour(ComboBox::ColourIds::focusedOutlineColourId, Colour(FXCOLOR(SelectedRowOutline)).withAlpha(1.0f));
-    preset_list_.setWantsKeyboardFocus(true);
-    preset_list_.setJustificationType(Justification::centredLeft);
-    preset_list_.setTextWhenNothingSelected(TRANS("Select preset"));
-
-    preset_list_.onChange = [this]() {
-        auto index = preset_list_.getSelectedItemIndex();
-        if (index >= 0)
-        {
-            auto preset = preset_list_.getItemText(index);
-            device_config_.preset = preset;
-            output_preference_list_model_.updateDeviceConfig(device_config_);
-            if (device_config_.device_name == FxController::getInstance().getOutputName())
-            {
-                FxController::getInstance().setPreset(preset);
-            }
-        }
-    };
-
-    auto& theme = dynamic_cast<FxTheme&>(LookAndFeel::getDefaultLookAndFeel());
-    device_name_.setInterceptsMouseClicks(false, false);
-    device_name_.setFont(theme.getNormalFont().withHeight(14.0f));
-    device_name_.setMinimumHorizontalScale(1.0f);
-
-    addAndMakeVisible(up_button_);
-    addAndMakeVisible(down_button_);
-    addAndMakeVisible(device_name_);
-    addAndMakeVisible(preset_list_);
-    addChildComponent(remove_button_);
-
-    row_index_ = -1;
-    is_row_selected_ = false;
-}
-
-void FxOutputDeviceRow::update(int index, bool is_row_selected, const DeviceConfig& device_config)
-{
-    if (index < 0)
-        return;
-
-    row_index_ = index;
-
-    device_config_ = device_config;
-
-    up_button_.setVisible(row_index_ > 0);
-    down_button_.setVisible(row_index_ < output_preference_list_model_.getNumRows() - 1);
-
-    auto bounds = getLocalBounds().reduced(2);
-
-    auto y = (getHeight() - BUTTON_WIDTH) / 2;
-    int x;
-
-    if (row_index_ < (output_preference_list_model_.getNumRows() - 1))
-    {
-        x = MARGIN;
-    }
-    else
-    {
-        x = MARGIN + BUTTON_WIDTH / 2;
-    }
-    up_button_.setBounds(x, y, BUTTON_WIDTH, BUTTON_WIDTH);
-
-    if (row_index_ != 0)
-    {
-        x = up_button_.getRight();
-    }
-    else
-    {
-        x = MARGIN + BUTTON_WIDTH / 2;
-    }
-    down_button_.setBounds(x, y, BUTTON_WIDTH, BUTTON_WIDTH);
-
-    remove_button_.setBounds((bounds.getWidth() - BUTTON_WIDTH - MARGIN), y, BUTTON_WIDTH, BUTTON_WIDTH);
-    remove_button_.setVisible(!FxController::getInstance().isOutputDevicePresent(device_config.device_name));
-
-    x = remove_button_.getX() - PRESET_LIST_WIDTH - MARGIN;
-
-    preset_list_.setBounds(x, bounds.getY(), PRESET_LIST_WIDTH, bounds.getHeight());
-
-    x = MARGIN * 2 + BUTTON_WIDTH * 2;
-    int width = preset_list_.getX() - x - MARGIN;
-    device_name_.setBounds(x, bounds.getY(), width, bounds.getHeight());
-
-    device_name_.setText(String::formatted("%d. ", row_index_ + 1) +  device_config.device_name, NotificationType::dontSendNotification);
-    device_name_.setEnabled(FxController::getInstance().isOutputDeviceConnected(device_config.device_name));
-
-    if (is_row_selected != is_row_selected_)
-    {
-        is_row_selected_ = is_row_selected;
-        if (is_row_selected_)
-        {
-            up_button_.setImages(up_selected_image_.get(), up_selected_image_.get(), up_selected_image_.get());
-            down_button_.setImages(down_selected_image_.get(), down_selected_image_.get(), down_selected_image_.get());
-            preset_list_.setColour(ComboBox::ColourIds::outlineColourId, Colour(FXCOLOR(SelectedRowOutline)).withAlpha(1.0f));
-        }
-        else
-        {
-            up_button_.setImages(up_image_.get(), up_selected_image_.get(), up_image_.get());
-            down_button_.setImages(down_image_.get(), down_selected_image_.get(), down_image_.get());
-            preset_list_.setColour(ComboBox::ColourIds::outlineColourId, Colour(FXCOLOR(RowOutline)).withAlpha(0.5f));
-        }
-        repaint();
-    }
-
-    if (preset_list_.getNumItems() == 0)
-    {
-        auto& model = FxModel::getModel();
-        for (auto i = 0; i < model.getPresetCount(); i++)
-            preset_list_.addItem(FxModel::getModel().getPreset(i).name, i + 1);
-    }
-
-    int selected_id = 0;
-    auto& model = FxModel::getModel();
-    for (auto i = 0; i < model.getPresetCount(); i++)
-    {
-        if (FxModel::getModel().getPreset(i).name == device_config.preset)
-        {
-            selected_id = i + 1;
-            break;
-        }
-    }
-    // Always set (even id 0, which clears the selection) since this Component may be
-    // a recycled row whose ComboBox still shows a previous row's selected preset.
-    preset_list_.setSelectedId(selected_id, NotificationType::dontSendNotification);
-}
-
-void FxOutputDeviceRow::paint(Graphics& g)
-{
-    if (is_row_selected_)
-    {
-        g.setColour(Colour(FXCOLOR(SelectedRowOutline)).withAlpha(1.0f));
-        g.drawLine(static_cast<float>(device_name_.getX()), static_cast<float>(device_name_.getBottom()) - 0.5f,
-                   static_cast<float>(device_name_.getRight()), static_cast<float>(device_name_.getBottom()) - 0.5f, 1.0f);
-    }
-    else
-    {
-        g.setColour(Colour(FXCOLOR(RowOutline)).withAlpha(1.0f));
-        g.drawLine(static_cast<float>(device_name_.getX()), static_cast<float>(device_name_.getBottom()) - 0.5f,
-                   static_cast<float>(device_name_.getRight()), static_cast<float>(device_name_.getBottom()) - 0.5f, 0.5f);
-    }    
-}
-
+//==============================================================================
 FxOutputPreferenceListModel::FxOutputPreferenceListModel()
 {
+    // Device changes are reported from an audio thread: onModelChanged only schedules work for the
+    // message thread (FxOutputPreference triggers an AsyncUpdater, which is thread safe).
     DeviceConfig::onDeviceConfigsUpdate = [this]() {
-        device_configs_ = FxController::getInstance().getDeviceConfigs();
         if (onModelChanged)
             onModelChanged();
     };
 
     FxModel::getModel().addListener(this);
 
-    device_configs_ = FxController::getInstance().getDeviceConfigs();
+    reload();
 }
 
 FxOutputPreferenceListModel::~FxOutputPreferenceListModel()
@@ -216,49 +41,18 @@ FxOutputPreferenceListModel::~FxOutputPreferenceListModel()
     FxModel::getModel().removeListener(this);
 }
 
-int FxOutputPreferenceListModel::getNumRows()
+void FxOutputPreferenceListModel::reload()
 {
-    return device_configs_.size();
+    device_configs_ = FxController::getInstance().getDeviceConfigs();
 }
 
-void FxOutputPreferenceListModel::paintListBoxItem(int, juce::Graphics&, int, int, bool)
+void FxOutputPreferenceListModel::moveRow(int from, int to)
 {
-}
-
-Component* FxOutputPreferenceListModel::refreshComponentForRow(int rowNumber, bool isRowSelected, Component* existingComponent)
-{
-    auto* row = dynamic_cast<FxOutputDeviceRow*>(existingComponent);
-
-    if (row == nullptr)
-        row = new FxOutputDeviceRow(*this);
-
-    row->update(rowNumber, isRowSelected, device_configs_[rowNumber]);
-
-    return row;
-}
-
-void FxOutputPreferenceListModel::moveRowUp(int index)
-{
-    if (index <= 0)
+    if (from < 0 || from >= device_configs_.size() || to < 0 || to >= device_configs_.size() || from == to)
         return;
 
-    device_configs_.swap(index, index - 1);
+    device_configs_.move(from, to);
     persist();
-
-    if (onRowMoved)
-        onRowMoved(index - 1);
-}
-
-void FxOutputPreferenceListModel::moveRowDown(int index)
-{
-    if (index >= device_configs_.size() - 1)
-        return;
-
-    device_configs_.swap(index, index + 1);
-    persist();
-
-    if (onRowMoved)
-        onRowMoved(index + 1);
 }
 
 void FxOutputPreferenceListModel::deleteRow(int index)
@@ -282,7 +76,7 @@ void FxOutputPreferenceListModel::modelChanged(FxModel::Event event)
     }
 }
 
-void FxOutputPreferenceListModel::updateDeviceConfig(const DeviceConfig device_config)
+void FxOutputPreferenceListModel::updateDeviceConfig(const DeviceConfig& device_config)
 {
     for (auto i = 0; i < device_configs_.size(); i++)
     {
@@ -301,54 +95,462 @@ void FxOutputPreferenceListModel::persist()
     FxController::getInstance().saveDeviceConfigs(device_configs_);
 }
 
-FxOutputPreference::FxOutputPreference()
+//==============================================================================
+FxOutputDeviceRow::FxOutputDeviceRow(FxOutputPreference& owner) : owner_(owner), remove_button_("remove", DrawableButton::ImageFitted)
 {
-    output_preference_model_.onModelChanged = [this]() {
-        output_preference_list_.updateContent();
-        output_preference_list_.repaintRow(-1);
+    setMouseCursor(MouseCursor::DraggingHandCursor);
+    setRepaintsOnMouseActivity(true);
+
+    remove_image_ = Drawable::createFromImageData(FXIMAGE(RemoveButton), FXIMAGESIZE(RemoveButton));
+    remove_button_.setMouseCursor(MouseCursor::PointingHandCursor);
+    remove_button_.setImages(remove_image_.get(), remove_image_.get());
+    remove_button_.setTooltip(TRANS("Remove this device from the list"));
+    remove_button_.setWantsKeyboardFocus(true);
+    remove_button_.onClick = [this]() {
+        owner_.getModel().deleteRow(index_);
     };
 
-    output_preference_model_.onRowMoved = [this](int row_index) {
-        output_preference_list_.updateContent();
-        output_preference_list_.selectRow(row_index);
+    // Theme colours: a filled box without an outline
+    preset_list_.setWantsKeyboardFocus(true);
+    preset_list_.setJustificationType(Justification::centredLeft);
+    preset_list_.setTextWhenNothingSelected(TRANS("Select preset"));
+    preset_list_.onChange = [this]() {
+        auto index = preset_list_.getSelectedItemIndex();
+        if (index >= 0)
+        {
+            auto preset = preset_list_.getItemText(index);
+            device_config_.preset = preset;
+            owner_.getModel().updateDeviceConfig(device_config_);
+            if (device_config_.device_name == FxController::getInstance().getOutputName())
+            {
+                FxController::getInstance().setPreset(preset);
+            }
+        }
     };
 
-    output_preference_list_.setModel(&output_preference_model_);
-    output_preference_list_.addKeyListener(this);
-    output_preference_list_.setTooltip(TRANS("Use Shift+Up or Shift+Down to change the device priority"));
+    addAndMakeVisible(preset_list_);
+    addChildComponent(remove_button_);
+}
 
-    addAndMakeVisible(output_preference_list_);
+void FxOutputDeviceRow::update(int index, bool selected, const DeviceConfig& device_config)
+{
+    index_ = index;
+    selected_ = selected;
+    device_config_ = device_config;
 
-    output_preference_list_.setRowHeight(ROW_HEIGHT);
-    output_preference_list_.setMultipleSelectionEnabled(false);
+    auto& controller = FxController::getInstance();
+    connected_ = controller.isOutputDeviceConnected(device_config.device_name);
+    setTooltip(device_config.device_name); // The name may be shortened to one line
+    remove_button_.setVisible(!controller.isOutputDevicePresent(device_config.device_name));
+    setTitle(device_config.device_name);
 
-    output_preference_list_.repaint();
+    refreshPresetItems();
+    int selected_id = 0;
+    for (auto i = 0; i < preset_list_.getNumItems(); i++)
+    {
+        if (preset_list_.getItemText(i) == device_config.preset)
+        {
+            selected_id = preset_list_.getItemId(i);
+            break;
+        }
+    }
+    // Always set (even id 0, which clears the selection): the row may have shown another device
+    preset_list_.setSelectedId(selected_id, NotificationType::dontSendNotification);
+
+    resized();
+    repaint();
+}
+
+void FxOutputDeviceRow::refreshPresetItems()
+{
+    auto& model = FxModel::getModel();
+    StringArray names;
+    for (auto i = 0; i < model.getPresetCount(); i++)
+        names.add(model.getPreset(i).name);
+
+    StringArray current;
+    for (auto i = 0; i < preset_list_.getNumItems(); i++)
+        current.add(preset_list_.getItemText(i));
+
+    if (names != current) // Presets were added, renamed or deleted
+    {
+        preset_list_.clear(NotificationType::dontSendNotification);
+        for (auto i = 0; i < names.size(); i++)
+            preset_list_.addItem(names[i], i + 1);
+    }
+}
+
+void FxOutputDeviceRow::setLifted(bool lifted)
+{
+    if (lifted_ != lifted)
+    {
+        lifted_ = lifted;
+        repaint();
+    }
+}
+
+void FxOutputDeviceRow::resized()
+{
+    auto right = getWidth() - MARGIN;
+    if (remove_button_.isVisible())
+    {
+        remove_button_.setBounds(right - BUTTON_WIDTH, (getHeight() - BUTTON_WIDTH) / 2, BUTTON_WIDTH, BUTTON_WIDTH);
+        right = remove_button_.getX() - 6;
+    }
+
+    preset_list_.setBounds(right - PRESET_LIST_WIDTH, 6, PRESET_LIST_WIDTH, getHeight() - 12);
+    name_area_ = juce::Rectangle<int>(GRIP_WIDTH, 0, jmax(0, preset_list_.getX() - 8 - GRIP_WIDTH), getHeight());
+}
+
+void FxOutputDeviceRow::paint(Graphics& g)
+{
+    auto bounds = getLocalBounds().toFloat();
+    auto accent = Colour(FXCOLOR(ImageButton)).withAlpha(1.0f);
+    auto hover = isMouseOver(true);
+
+    g.setColour(Colour(FXCOLOR(DefaultFill)).withAlpha(1.0f));
+    g.fillRoundedRectangle(bounds, 8.0f);
+    if (lifted_ || selected_)
+    {
+        g.setColour(accent.withAlpha(lifted_ ? 0.2f : 0.13f));
+        g.fillRoundedRectangle(bounds, 8.0f);
+    }
+    else if (hover)
+    {
+        g.setColour(Colour(FXCOLOR(HighlightedText)).withAlpha(0.04f));
+        g.fillRoundedRectangle(bounds, 8.0f);
+    }
+
+    // Name on one line, shortened with an ellipsis; dimmed while the device is not connected
+    auto& theme = dynamic_cast<FxTheme&>(LookAndFeel::getDefaultLookAndFeel());
+    g.setFont(theme.getNormalFont().withHeight(14.0f));
+    g.setColour(Colour(FXCOLOR(HighlightedText)).withAlpha(connected_ ? 1.0f : 0.5f));
+    g.drawText(String::formatted("%d. ", index_ + 1) + device_config_.device_name, name_area_, Justification::centredLeft, true);
+
+    // Grip: two columns of three dots
+    g.setColour(Colour(FXCOLOR(DefaultText)).withAlpha(hover || lifted_ ? 0.9f : 0.5f));
+    auto centre_y = bounds.getCentreY();
+    for (auto column : { 9.5f, 14.5f })
+    {
+        for (auto row : { -5.0f, 0.0f, 5.0f })
+        {
+            g.fillEllipse(column - 1.3f, centre_y + row - 1.3f, 2.6f, 2.6f);
+        }
+    }
+}
+
+void FxOutputDeviceRow::mouseDown(const MouseEvent& e)
+{
+    if (!e.mods.isPopupMenu())
+        owner_.rowPressed(*this, e);
+}
+
+void FxOutputDeviceRow::mouseDrag(const MouseEvent& e)
+{
+    owner_.rowDragged(*this, e);
+}
+
+void FxOutputDeviceRow::mouseUp(const MouseEvent&)
+{
+    owner_.rowReleased(*this);
+}
+
+//==============================================================================
+void FxOutputPreference::Rows::paint(Graphics& g)
+{
+    // Shadow under the lifted row
+    if (auto* row = owner_.drag_row_; row != nullptr && (owner_.dragging_ || owner_.isTimerRunning()))
+    {
+        Path shape;
+        shape.addRoundedRectangle(row->getBounds().toFloat(), 8.0f);
+        DropShadow(Colours::black.withAlpha(0.35f), 12, { 0, 3 }).drawForPath(g, shape);
+    }
+}
+
+FxOutputPreference::FxOutputPreference() : rows_component_(*this)
+{
+    model_.onModelChanged = [this]() { triggerAsyncUpdate(); };
+
+    viewport_.setViewedComponent(&rows_component_, false);
+    viewport_.setScrollBarsShown(true, false);
+    viewport_.setScrollBarThickness(6);
+    viewport_.setScrollOnDragMode(Viewport::ScrollOnDragMode::never); // Dragging reorders
+    addAndMakeVisible(viewport_);
+
+    setWantsKeyboardFocus(true);
+    setTitle(TRANS("Output Device Preference"));
+
+    syncRows();
+}
+
+FxOutputPreference::~FxOutputPreference()
+{
+    stopTimer();
+    model_.onModelChanged = nullptr;
+    cancelPendingUpdate();
 }
 
 void FxOutputPreference::update()
 {
-    output_preference_list_.updateContent();
-    output_preference_list_.resized();
-    output_preference_list_.repaint();
+    if (dragging_)
+    {
+        pending_sync_ = true;
+        return;
+    }
+
+    model_.reload();
+    syncRows();
 }
 
-bool FxOutputPreference::keyPressed(const KeyPress& key, Component*)
+void FxOutputPreference::handleAsyncUpdate()
 {
-    auto selected_row = output_preference_list_.getSelectedRow();
-    if (selected_row < 0)
+    update();
+}
+
+void FxOutputPreference::syncRows()
+{
+    auto count = model_.getNumRows();
+    if (drag_row_ != nullptr && rows_.indexOf(drag_row_) >= count)
+        drag_row_ = nullptr;
+
+    while (rows_.size() < count)
+        rows_component_.addAndMakeVisible(rows_.add(new FxOutputDeviceRow(*this)));
+    while (rows_.size() > count)
+        rows_.removeLast();
+
+    if (selected_ >= count)
+        selected_ = -1;
+
+    for (auto i = 0; i < count; i++)
+        rows_[i]->update(i, i == selected_, model_.getConfig(i));
+
+    layoutRows(false);
+}
+
+float FxOutputPreference::targetY(int index) const
+{
+    if (!dragging_)
+        return (float)(index * PITCH);
+
+    // The other rows close the dragged row's old place and open one where it would land
+    auto slot = index > drag_from_ ? index - 1 : index;
+    if (slot >= drag_to_)
+        slot++;
+    return (float)(slot * PITCH);
+}
+
+void FxOutputPreference::layoutRows(bool animate)
+{
+    auto count = rows_.size();
+    auto height = jmax(0, count * PITCH - ROW_GAP);
+    auto width = viewport_.getWidth() - (height > viewport_.getHeight() ? 10 : 0);
+    rows_component_.setSize(width, height);
+
+    for (auto i = 0; i < count; i++)
+    {
+        auto* row = rows_[i];
+        if (row == drag_row_ && dragging_)
+            continue;
+        if (!animate)
+            row->current_y = targetY(i);
+        row->setBounds(0, roundToInt(row->current_y), width, ROW_HEIGHT);
+    }
+
+    if (animate)
+        startTimerHz(60);
+}
+
+void FxOutputPreference::select(int index)
+{
+    selected_ = index;
+    for (auto i = 0; i < rows_.size(); i++)
+        rows_[i]->update(i, i == selected_, model_.getConfig(i));
+
+    if (index >= 0 && index < rows_.size())
+    {
+        // Keep the selected row in view
+        auto top = index * PITCH;
+        auto view = viewport_.getViewPositionY();
+        if (top < view)
+            viewport_.setViewPosition(0, top);
+        else if (top + ROW_HEIGHT > view + viewport_.getHeight())
+            viewport_.setViewPosition(0, top + ROW_HEIGHT - viewport_.getHeight());
+    }
+}
+
+void FxOutputPreference::moveRow(int from, int to)
+{
+    if (from < 0 || from >= rows_.size() || to < 0 || to >= rows_.size() || from == to)
+        return;
+
+    model_.moveRow(from, to);
+    rows_.move(from, to);
+    select(to);
+    layoutRows(true); // The rows glide to their new places from where they are
+}
+
+void FxOutputPreference::rowPressed(FxOutputDeviceRow& row, const MouseEvent& e)
+{
+    grabKeyboardFocus();
+    select(row.getIndex());
+
+    drag_row_ = &row;
+    dragging_ = false;
+    drag_cancelled_ = false;
+    last_mouse_screen_ = e.getScreenPosition();
+    drag_grab_y_ = (float)e.getEventRelativeTo(&row).getPosition().y;
+}
+
+void FxOutputPreference::rowDragged(FxOutputDeviceRow& row, const MouseEvent& e)
+{
+    if (&row != drag_row_ || drag_cancelled_)
+        return;
+
+    if (!dragging_)
+    {
+        if (e.getDistanceFromDragStart() < DRAG_THRESHOLD)
+            return;
+
+        dragging_ = true;
+        drag_from_ = drag_to_ = rows_.indexOf(&row);
+        row.setLifted(true);
+        row.toFront(false);
+        startTimerHz(60);
+    }
+
+    last_mouse_screen_ = e.getScreenPosition();
+    updateDragPosition();
+}
+
+void FxOutputPreference::rowReleased(FxOutputDeviceRow& row)
+{
+    if (&row != drag_row_)
+        return;
+
+    if (dragging_)
+        endDrag(false);
+    else if (!isTimerRunning())
+        drag_row_ = nullptr;
+}
+
+void FxOutputPreference::updateDragPosition()
+{
+    if (drag_row_ == nullptr)
+        return;
+
+    auto position = rows_component_.getLocalPoint(nullptr, last_mouse_screen_);
+    auto max_y = (float)((rows_.size() - 1) * PITCH);
+    auto y = jlimit(0.0f, jmax(0.0f, max_y), (float)position.y - drag_grab_y_);
+    drag_row_->current_y = y;
+    drag_row_->setTopLeftPosition(0, roundToInt(y));
+
+    // It lands where its middle is
+    auto to = jlimit(0, rows_.size() - 1, roundToInt(y / (float)PITCH));
+    if (to != drag_to_)
+    {
+        drag_to_ = to;
+        startTimerHz(60);
+    }
+    rows_component_.repaint();
+}
+
+void FxOutputPreference::endDrag(bool cancel)
+{
+    auto from = drag_from_;
+    auto to = cancel ? drag_from_ : drag_to_;
+    dragging_ = false;
+    drag_cancelled_ = cancel;
+
+    if (to != from)
+    {
+        model_.moveRow(from, to);
+        rows_.move(from, to);
+        select(to);
+    }
+
+    // The released row glides into its slot; the timer settles it and drops the shadow
+    startTimerHz(60);
+
+    if (pending_sync_)
+    {
+        pending_sync_ = false;
+        update();
+    }
+}
+
+void FxOutputPreference::timerCallback()
+{
+    if (dragging_)
+    {
+        // Scroll when the dragged row is held near the top or bottom edge
+        auto in_viewport = viewport_.getLocalPoint(nullptr, last_mouse_screen_);
+        if (viewport_.autoScroll(in_viewport.x, in_viewport.y, 24, 6))
+            updateDragPosition();
+    }
+
+    auto moving = false;
+    for (auto i = 0; i < rows_.size(); i++)
+    {
+        auto* row = rows_[i];
+        if (row == drag_row_ && dragging_)
+            continue;
+
+        auto target = targetY(i);
+        auto distance = target - row->current_y;
+        if (std::abs(distance) > 0.5f)
+        {
+            row->current_y += distance * 0.3f; // Eases out over about 150 ms
+            moving = true;
+        }
+        else
+        {
+            row->current_y = target;
+        }
+        row->setTopLeftPosition(0, roundToInt(row->current_y));
+    }
+
+    if (!moving && !dragging_)
+    {
+        stopTimer();
+        if (drag_row_ != nullptr)
+        {
+            drag_row_->setLifted(false);
+            if (!drag_row_->isMouseButtonDown())
+                drag_row_ = nullptr;
+        }
+    }
+    rows_component_.repaint();
+}
+
+bool FxOutputPreference::keyPressed(const KeyPress& key)
+{
+    if (key == KeyPress::escapeKey && dragging_)
+    {
+        endDrag(true);
+        return true;
+    }
+
+    if (selected_ < 0 || dragging_)
         return false;
 
     if (key == KeyPress(KeyPress::upKey, ModifierKeys::shiftModifier, 0))
     {
-        output_preference_model_.moveRowUp(selected_row);
-        output_preference_list_.grabKeyboardFocus();
+        moveRow(selected_, selected_ - 1);
         return true;
     }
-
     if (key == KeyPress(KeyPress::downKey, ModifierKeys::shiftModifier, 0))
     {
-        output_preference_model_.moveRowDown(selected_row);
-        output_preference_list_.grabKeyboardFocus();
+        moveRow(selected_, selected_ + 1);
+        return true;
+    }
+    if (key == KeyPress::upKey && selected_ > 0)
+    {
+        select(selected_ - 1);
+        return true;
+    }
+    if (key == KeyPress::downKey && selected_ < rows_.size() - 1)
+    {
+        select(selected_ + 1);
         return true;
     }
 
@@ -357,12 +559,6 @@ bool FxOutputPreference::keyPressed(const KeyPress& key, Component*)
 
 void FxOutputPreference::resized()
 {
-    output_preference_list_.setBounds(getLocalBounds().reduced(5, 10));
-    output_preference_list_.updateContent();
-}
-
-void FxOutputPreference::paint(Graphics& g)
-{
-    g.setFillType(FillType(Colour(FXCOLOR(WidgetBackground)).withAlpha(1.0f)));
-    g.fillRoundedRectangle(getLocalBounds().toFloat(), 8.0f);
+    viewport_.setBounds(getLocalBounds());
+    layoutRows(false);
 }
