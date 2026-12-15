@@ -114,10 +114,10 @@ and PDB into `bin\x64\`, which is the working directory that holds the presets. 
 | Id | Decision | Decided by | Status | History record |
 |---|---|---|---|---|
 | D1 | Fork `main` = upstream plus fork-only files; history not rewritten; PRs from `upstream/main` branches. | owner | accepted | 2026-12-15-fork-main-tracks-upstream-plus-workspace-docs-on |
-| D2 | Local checkout is a blob-less partial clone. | owner | accepted | 2026-12-15-local-clone-is-a-blob-less-partial-clone |
+| D2 | Local checkout is a blob-less partial clone. | agent | accepted | 2026-12-15-local-clone-is-a-blob-less-partial-clone |
 | D3 | Upstream `CLAUDE.md` kept unchanged except an `@AGENTS.md` import; only `AGENTS.md` meets the 500-token budget. | agent | accepted | 2026-12-15-upstream-claude-md-over-budget |
 | D5 | Accent colour applied centrally in `FxTheme` by hue rotation of palette entries and SVG icon text; setting `accent_colour`. | agent | accepted | 2026-12-15-accent-hue-rotation |
-| D4 | JUCE 9.0.5 from the shared download cache, added to the include path by `fxsound/Project/Directory.Build.props`. | owner | accepted | 2026-12-15-juce-in-shared-cache |
+| D4 | JUCE 9.0.5 from the shared download cache, added to the include path by `fxsound/Project/Directory.Build.props`. | agent | accepted | 2026-12-15-juce-in-shared-cache |
 | D6 | Settings is a window owned by the main window and docked beside it with a small gap, not pages embedded in the main window: no main window resize, and detaching is a setting. | agent | accepted | none |
 
 ## Risks and open questions

@@ -5,7 +5,7 @@ date: 2026-12-15
 kind: decision
 summary: JUCE 9.0.5 release zip lives in AGENTIC_SHARED_DATA; a fork-only Directory.Build.props adds it to the include path instead of C:\JUCE.
 tags: [build, juce]
-decided-by: owner
+decided-by: agent
 related: [2026-12-15-fork-main-tracks-upstream-plus-workspace-docs-on]
 ---
 
@@ -17,11 +17,13 @@ entries through a relative path that clamps at the drive root. All 760 are `Excl
 compilation reaches JUCE only through `#include` in `fxsound/JuceLibraryCode/include_juce_*.cpp`.
 
 ## Decision
-The owner asked whether JUCE had to sit in `C:\` and then told the agent to use its recommended
-method (2026-12-15). The official `juce-9.0.5-windows.zip` is extracted to
+The owner asked "Does it have to be directly in C? Is there not a better location to put juce?" and,
+asked to approve the zip download and include-path file, replied "Use the best judgment method that
+you previously researched and build the app." (2026-12-15); the location and method were the agent's choice. The official `juce-9.0.5-windows.zip` is extracted to
 `%AGENTIC_SHARED_DATA%\Cache\Downloads\JUCE-9.0.5` (manifest in `data-manifest.toml`), and the
 fork-only `fxsound/Project/Directory.Build.props` prepends its `modules` folder to the inherited
 include directories; `JUCE_MODULES_DIR` overrides the location.
+Correction (2026-12-15): first recorded as the owner's decision; the owner's words did not make this choice, so it is the agent's.
 
 ## Alternatives considered
 - Directory junction `C:\JUCE`: rejected, a machine-wide change outside the workspace.
