@@ -51,7 +51,9 @@ private:
 	static constexpr int PRESET_GRID_WIDTH = 520;
 	static constexpr int OUTPUT_GRID_X = 580;
 	static constexpr int OUTPUT_GRID_WIDTH = 420; // Two columns of device names
-	static constexpr int GRID_Y = 32;
+	static constexpr int PANEL_X = 20;    // Inner panel inset from the window side
+	static constexpr int PANEL_Y = 4;     // Inner panel below the title bar
+	static constexpr int GRID_Y = PANEL_Y + 16;
 	static constexpr int AUDIO_X = 40;
 
 	void resized() override;
@@ -69,6 +71,7 @@ private:
 	void promptPresetName(bool rename, juce::Rectangle<int> anchor);
 	int getGridHeight() const;
 	int getDesiredHeight() const;
+	int getPanelHeight() const;
 
 	int grid_rows_ = 2;
 

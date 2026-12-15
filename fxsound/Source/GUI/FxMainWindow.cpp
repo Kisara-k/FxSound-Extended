@@ -48,6 +48,7 @@ FxMainWindow::FxMainWindow() : power_button_(L"powerButton"), resize_button_(L"r
 
 	settings_button_.setMouseCursor(MouseCursor::PointingHandCursor);
 	settings_button_.setSize(BUTTON_WIDTH, BUTTON_WIDTH);
+	settings_button_.setEdgeIndent(0); // DrawableButton insets its image by 3 px by default; the gear should fill the button like the power icon
 	settings_button_.setHelpText(TRANS("Settings"));
 	settings_button_.setTooltip(TRANS("Settings"));
 	settings_button_.setWantsKeyboardFocus(true);

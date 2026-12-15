@@ -251,17 +251,11 @@ void FxProView::paint(Graphics& g)
 {
 	auto& theme = dynamic_cast<LookAndFeel_V4&>(getLookAndFeel());
 
-    auto visualizer_offset = 0;
-    if (visualizer_.isVisible())
-    {
-        visualizer_offset = visualizer_.getHeight() + 20;
-    }
-
 	g.setFillType(FillType(theme.getCurrentColourScheme().getUIColour(LookAndFeel_V4::ColourScheme::windowBackground)));
 	g.fillAll();
 
 	g.setFillType(FillType(Colour(FXCOLOR(PanelBackground)).withAlpha(0.2f)));
-	g.fillRoundedRectangle(20.0f, 16.0f, 1000.0f, static_cast<float>(BASE_HEIGHT + getGridHeight() - 144 + visualizer_offset), 8.0f);
+	g.fillRoundedRectangle(static_cast<float>(PANEL_X), static_cast<float>(PANEL_Y), static_cast<float>(WIDTH - PANEL_X * 2), static_cast<float>(getPanelHeight()), 8.0f);
 
     auto enable_controls = FxModel::getModel().getPowerState();
 
@@ -430,7 +424,14 @@ int FxProView::getGridHeight() const
 
 int FxProView::getDesiredHeight() const
 {
-	return BASE_HEIGHT + getGridHeight() + (visualizer_.isVisible() ? 20 : 0);
+	// Same gap below the panel as at its sides; the window adds its corner radius below the content
+	return jmax(0, PANEL_Y + getPanelHeight() + PANEL_X - FxTheme::WINDOW_CORNER_RADIUS);
+}
+
+int FxProView::getPanelHeight() const
+{
+	auto visualizer_offset = visualizer_.isVisible() ? visualizer_.getHeight() + 20 : 0;
+	return BASE_HEIGHT + getGridHeight() - 144 + visualizer_offset;
 }
 
 void FxProView::updateGridRows()
