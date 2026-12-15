@@ -55,7 +55,7 @@ public:
 
 protected:
     static constexpr int SHADOW_WIDTH = 5;
-	static constexpr int CLOSE_BUTTON_WIDTH = 15;
+	static constexpr int CLOSE_BUTTON_WIDTH = 12;
 
 	void paint(Graphics&) override;
 	void resized() override;
@@ -85,8 +85,10 @@ protected:
 		void addToolbarButton(Button* toolbarButton, bool right_aligned=true);
 
 	private:
-		static constexpr int ICON_WIDTH = 106;
-		static constexpr int ICON_HEIGHT = 15;
+		static constexpr int ICON_WIDTH = 78;
+		static constexpr int ICON_HEIGHT = 11;
+		static constexpr int TOOLBAR_GAP = 16;
+		static constexpr float LOGO_ALPHA = 0.45f; // The main window logo is subdued, not a headline
 
 		void paint(Graphics& g) override;
 		void resized() override;
@@ -101,6 +103,7 @@ protected:
 		void updateLogo();
 
 		String name_;
+		Component logo_; // Holds the logo drawables so they can be dimmed without touching their fade alpha
 		FxDrawable icon_;
 		FxDrawable animation_icon_;
 		Label title_;

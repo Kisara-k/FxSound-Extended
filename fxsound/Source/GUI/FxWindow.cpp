@@ -157,8 +157,6 @@ void FxWindow::paint(Graphics& g)
         g.fillRoundedRectangle((float)shadow_width_, (float)shadow_width_, (float)getWidth() - shadow_width_ * 2, (float)getHeight() - shadow_width_ * 2, (float)FxTheme::WINDOW_CORNER_RADIUS);        
     }
 
-	g.setColour(Colour(FXCOLOR(ControlBackground)).withAlpha(1.0f));
-	g.drawLine((float)shadow_width_, (float)title_bar_.getBottom(), (float)getWidth() - shadow_width_*2, (float)title_bar_.getBottom());
 }
 
 void FxWindow::resized()
@@ -193,6 +191,10 @@ FxWindow::TitleBar::TitleBar(String name)
 	dragging_ = false;
 
 	addChildComponent(title_);
+
+	logo_.setInterceptsMouseClicks(false, false);
+	logo_.setAlpha(name_.isEmpty() ? LOGO_ALPHA : 1.0f);
+	addAndMakeVisible(logo_);
 
 	updateLogo();
 	if (animation_icon_.get() != nullptr)
@@ -282,6 +284,7 @@ void FxWindow::TitleBar::resized()
 {
 	RectanglePlacement right_placement = { RectanglePlacement::xRight | RectanglePlacement::yMid | RectanglePlacement::doNotResize };
 	close_button_.setBounds(right_placement.appliedTo(close_button_.getLocalBounds(), getLocalBounds()));
+	logo_.setBounds(getLocalBounds());
 	RectanglePlacement left_placement = { RectanglePlacement::xLeft | RectanglePlacement::yMid | RectanglePlacement::doNotResize };
 	
 	if (!title_.isVisible())
@@ -305,7 +308,7 @@ void FxWindow::TitleBar::resized()
 
 	if (!toolbar_buttons_.empty())
 	{
-		int x_right = close_button_.getWidth() + 20;
+		int x_right = close_button_.getWidth() + TOOLBAR_GAP;
 		int x_left = icon_->getWidth() + 15;
 
 		for (auto& item : toolbar_buttons_)
@@ -317,7 +320,7 @@ void FxWindow::TitleBar::resized()
 			{
 				auto destBounds = getLocalBounds().reduced(x_right, 0);
 				button->setBounds(right_placement.appliedTo(button->getLocalBounds(), destBounds));
-				x_right += button->getWidth() + 20;
+				x_right += button->getWidth() + TOOLBAR_GAP;
 			}
 			else
 			{
@@ -411,9 +414,9 @@ void FxWindow::TitleBar::updateLogo()
 		title_.setVisible(true);
 	}
 
-	addAndMakeVisible(icon_.get());
+	logo_.addAndMakeVisible(icon_.get());
 	if (animation_icon_.get() != nullptr)
 	{
-		addAndMakeVisible(animation_icon_.get());
+		logo_.addAndMakeVisible(animation_icon_.get());
 	}
 }

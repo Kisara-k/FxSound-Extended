@@ -42,7 +42,7 @@ class FxTheme : public LookAndFeel_V4
 {
 public:
     static constexpr int WINDOW_CORNER_RADIUS = 21;
-	static constexpr int TITLE_BAR_HEIGHT = 57;
+	static constexpr int TITLE_BAR_HEIGHT = 42;
 	static constexpr int SLIDER_THUMB_RADIUS = 8;
     static constexpr int ROTARY_SLIDER_THUMB_RADIUS = 5;
 	static constexpr int COMBOBOX_BUTTON_SIZE = 18;

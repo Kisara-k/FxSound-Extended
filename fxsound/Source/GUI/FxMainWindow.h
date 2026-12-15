@@ -51,7 +51,7 @@ public:
     void visibilityChanged() override;
 
 private:
-    static constexpr int BUTTON_WIDTH = 24;
+    static constexpr int BUTTON_WIDTH = 18;
 
     void showSettings();
     void buttonClicked(Button* button) override;
