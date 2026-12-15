@@ -1,0 +1,75 @@
+# Architecture
+
+How the system is built. States the current outcome only: reasoning and rejected alternatives belong
+in [history/](history/README.md), required behavior in [SPEC.md](SPEC.md), upcoming work in
+[PLAN.md](PLAN.md). Component risk guidance for reviews is in the root `CLAUDE.md` (upstream's).
+
+Status: implemented (upstream code); fork additions none yet
+
+## Context and scope
+Inside: the FxSound app and its libraries, the diagnostic tool, the MCP server and the DSP tutorial,
+as in upstream `fxsound2/fxsound-app`. Outside: the FxSound Audio Enhancer virtual audio driver
+(installed by the FxSound installer, service `FXVAD`), Windows audio endpoints, the JUCE framework
+(`C:\JUCE\modules`) and the `Resources` submodule (`fxsound2/Resources`, language strings).
+
+## Overview
+A C++20 Windows app built with Visual Studio from a Projucer-generated solution. The JUCE GUI links
+two static libraries: `audiopassthru` routes system audio through the virtual driver, and `DfxDsp`
+processes it. `JuceLibraryCode/` is committed, so Projucer is only needed to change project settings.
+
+## Components
+| Component | Responsibility (what it owns, and what it does not) | Location |
+|---|---|---|
+| FxSound_App | JUCE GUI, settings, presets, CLI options, single-instance forwarding. Not audio I/O. | `fxsound/Source/`, `fxsound/Project/` |
+| audiopassthru | Device enumeration and the driver interface. Static lib. | `audiopassthru/` |
+| DfxDsp | Real-time DSP effects and EQ. Static lib. | `dsp/` |
+| fxdiag | Console diagnostics for devices and sessions; own solution. | `fxdiag/` |
+| fxmcp | Go MCP server over stdio that drives `FxSound.exe` and `fxdiag.exe`. | `fxmcp/` |
+| DSP tutorial | Static web page with a JS port of the DSP; published to GitHub Pages. | `web/dsp-tutorial/` |
+| Installer | Installer helper DLL, driver and prebuilt app binaries. Not built here. | `Installer/` |
+| Prebuilt output | Committed presets (`Factsoft/*.fac`), `fxdiag.exe`, PDBs, installers. | `bin/`, `release/` |
+| Workspace docs (fork-only) | `AGENTS.md`, `docs/` workspace documents, `.claude/`, `.template-sync.json`, `data-manifest.toml`, `scripts/`. | root, `docs/`, `scripts/` |
+
+## Dependencies
+- `FxSound_App -> audiopassthru, DfxDsp, JUCE`; `audiopassthru -> FXVAD driver` (only place the driver is touched).
+- `fxmcp -> FxSound.exe CLI, fxdiag.exe` as processes; no link-time dependency.
+- `DSP tutorial` depends on nothing at runtime; its golden test builds a harness against `dsp/`.
+
+## Interfaces
+| Interface | Provider | Consumers | Contract (where defined) | Stability |
+|---|---|---|---|---|
+| Command-line options | FxSound_App | users, fxmcp | `docs/COMMAND_LINE_OPTIONS.md` (copy embedded in fxmcp) | stable |
+| Preset files `.fac` | FxSound_App | users, DfxDsp settings | `fxsound/Source/GUI/FxController.cpp` | stable |
+| Status file | FxSound_App | fxmcp, scripts | `%APPDATA%\FxSound\status.json` | stable |
+| MCP tools | fxmcp | Claude Desktop | `docs/MCP_SERVER.md` | draft |
+
+## Data and state
+Settings in `HKCU\Software\DFX`; autostart in `HKCU\...\Run`; user presets as `.fac` files in the
+user's FxSound folder; built-in presets in `Factsoft\` next to the exe's working directory.
+
+## Cross-cutting concerns
+Real-time safety in `dsp/` and `audiopassthru/` (SPEC N1). No logging framework; diagnostics through
+`fxdiag`. The app runs per user and needs no elevation.
+
+## Quality strategy
+No C++ unit tests exist upstream. Checks: the Release build (AC1), the DSP tutorial spot values
+(N2, every change), the golden diff against `dsp/` (changes to DSP or its port), `go test ./...` in
+`fxmcp` (changes there; needs Go), and a manual run (AC2). Commands are in `AGENTS.md`.
+
+## Runtime and deployment
+Built output goes to `fxsound\Project\x64\Release\App\FxSound.exe`; a post-build step copies the exe
+and PDB into `bin\x64\`, which is the working directory that holds the presets. The installed copy in
+`%ProgramFiles%\FxSound LLC\FxSound` is unaffected.
+
+## Significant design decisions
+| Id | Decision | Decided by | Status | History record |
+|---|---|---|---|---|
+| D1 | Fork `main` = upstream plus fork-only files; history not rewritten; PRs from `upstream/main` branches. | owner | accepted | 2026-12-15-fork-main-tracks-upstream-plus-workspace-docs-on |
+| D2 | Local checkout is a blob-less partial clone. | owner | accepted | 2026-12-15-local-clone-is-a-blob-less-partial-clone |
+| D3 | Upstream `CLAUDE.md` kept unchanged except an `@AGENTS.md` import; only `AGENTS.md` meets the 500-token budget. | agent | accepted | 2026-12-15-upstream-claude-md-over-budget |
+
+## Risks and open questions
+- The committed projects require toolset v145 (Visual Studio 2026) and a JUCE checkout at a fixed
+  path; building with another toolset is an override, not upstream's configuration.
+- Building rewrites the tracked `bin\<arch>\FxSound.pdb`, which must not be committed (SPEC R5).
+- The root `CLAUDE.md` is upstream's and partly stale (it names Visual Studio 2022 and JUCE 6.1.6).

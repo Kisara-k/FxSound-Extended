@@ -1,0 +1,12 @@
+# Downloads this project needs outside the repository (workspace convention: Data/README.md).
+# Destinations are relative to %AGENTIC_SHARED_DATA%.
+
+[[item]]
+name = "juce-9.0.5"
+source = "https://github.com/juce-framework/JUCE"
+revision = "d60b7a78030661574a615b586d9325ba7a7fa7dd"   # tag 9.0.5
+files = []                                               # whole checkout; verified by revision
+destination = "Cache/Downloads/JUCE-9.0.5"
+download = "git clone --depth 1 --branch 9.0.5 https://github.com/juce-framework/JUCE \"$env:AGENTIC_SHARED_DATA\\Cache\\Downloads\\JUCE-9.0.5\"; New-Item -ItemType Junction -Path C:\\JUCE -Target \"$env:AGENTIC_SHARED_DATA\\Cache\\Downloads\\JUCE-9.0.5\""
+license = "AGPL-3.0 or JUCE commercial license"
+login_required = false

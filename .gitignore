@@ -357,3 +357,25 @@ MigrationBackup/
 # Ionide (cross platform F# VS Code tools) working folder
 .ionide/
 
+# Added by project template
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+CLAUDE.local.md
+.claude/worktrees/
+.venv/
+venv/
+dist/
+build/
+coverage/
+design/references/
+tmp/
