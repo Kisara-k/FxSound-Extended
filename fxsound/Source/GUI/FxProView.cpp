@@ -37,7 +37,11 @@ FxProView::FxProView() : tool_tip_(this), preset_grid_(TRANS("Preset List")), ou
 
 	preset_grid_.onSelect = [](int index) { FxController::getInstance().setPreset(index); };
 	preset_grid_.onUndo = [](int index) { FxController::getInstance().undoPreset(index); };
-	output_grid_.onSelect = [](int index) { FxController::getInstance().setOutput(index, false); };
+	output_grid_.onSelect = [this](int index) {
+		FxController::getInstance().setOutput(index, false);
+		// setOutput doesn't notify listeners when told not to, so refresh the highlight here
+		updateOutputGrid();
+	};
 
 	addAndMakeVisible(audio_controls_);
 	addAndMakeVisible(equalizer_);
