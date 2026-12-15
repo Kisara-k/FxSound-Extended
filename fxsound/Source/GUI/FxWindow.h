@@ -46,6 +46,8 @@ public:
 	void setContent(Component* content);
 	// Pixels the content may rise into the empty lower edge of the title bar (below its buttons)
 	void setContentOverlap(int overlap) { content_overlap_ = overlap; }
+	// The window the title bar drags: normally this one; an attached panel drags the window it is attached to
+	virtual Component* getDragTarget() { return this; }
 	virtual void closeButtonPressed() = 0;
 
 	void startLogoAnimation();

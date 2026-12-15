@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <JuceHeader.h>
 #include "FxSettingsDialog.h"
+#include "FxMainWindow.h"
 #include "FxMessage.h"
 #include "FxPresetExportDialog.h"
 #include "FxPresetImportDialog.h"
@@ -125,38 +126,26 @@ namespace
 }
 
 //==============================================================================
-Component::SafePointer<FxSettingsDialog> FxSettingsDialog::instance_;
-
 void FxSettingsDialog::show(Page page)
 {
-	if (auto* dialog = instance_.getComponent())
+	auto& controller = FxController::getInstance();
+	controller.showMainWindow();
+	if (auto* main_window = dynamic_cast<FxMainWindow*>(controller.getMainWindow()))
 	{
-		if (dialog->settings_content_ != nullptr)
-		{
-			dialog->settings_content_->showPage(page);
-		}
-		dialog->toFront(true);
-		return;
+		main_window->showSettings(page);
 	}
-
-	auto* dialog = new FxSettingsDialog(page);
-	instance_ = dialog;
-	dialog->enterModalState(true, ModalCallbackFunction::create([](int)
-	{
-		FxController::getInstance().refreshOutputList();
-	}), true);
 }
 
-FxSettingsDialog::FxSettingsDialog(Page page) : FxWindow("Settings"), tooltip_window_(this)
+FxSettingsDialog::FxSettingsDialog(FxWindow& main_window) : FxWindow("Settings"), main_window_(main_window), tooltip_window_(this)
 {
 	built_theme_mode_ = FxTheme::getThemeMode();
 	built_language_ = FxController::getInstance().getLanguage();
+	attached_ = FxController::getInstance().getSettings().getBool("settings_attached", true);
 
-	settings_content_ = std::make_unique<SettingsComponent>(page);
+	setWantsKeyboardFocus(true);
+	enableShadow(false); // Like the main window
+	settings_content_ = std::make_unique<SettingsComponent>(Page::Presets);
 	setContent(settings_content_.get());
-	centreWithSize(getWidth(), getHeight());
-	addToDesktop(0);
-	toFront(true);
 }
 
 FxSettingsDialog::~FxSettingsDialog()
@@ -164,10 +153,107 @@ FxSettingsDialog::~FxSettingsDialog()
 	cancelPendingUpdate();
 }
 
+bool FxSettingsDialog::isOpen() const
+{
+	return isOnDesktop() && isVisible();
+}
+
+void FxSettingsDialog::open(Page page)
+{
+	settings_content_->showPage(page);
+
+	if (!isOnDesktop())
+	{
+		if (!attached_)
+		{
+			// First detached opening: next to the main window
+			setTopLeftPosition(main_window_.getRight() + DOCK_GAP, main_window_.getY());
+		}
+		// A tool window of the main window: no taskbar button, kept above it and minimized with it
+#if FX_JUCE_HAS_CREATE_DESKTOP_WINDOW
+		addToDesktop(DesktopWindowOptions().withStyleFlags(0).withAssociatedComponent(&main_window_));
+#else
+		addToDesktop(0);
+#endif
+	}
+	setVisible(true);
+	dock();
+	toFront(true);
+
+	if (onOpenChanged)
+		onOpenChanged();
+}
+
+void FxSettingsDialog::close()
+{
+	if (!isOnDesktop())
+		return;
+
+	// Removed rather than hidden: the next opening associates it with the main window's current peer
+	removeFromDesktop();
+	setVisible(false);
+	FxController::getInstance().refreshOutputList(); // As the modal dialog did when it closed
+
+	if (onOpenChanged)
+		onOpenChanged();
+}
+
+void FxSettingsDialog::setAttached(bool attached)
+{
+	if (attached_ == attached)
+		return;
+
+	attached_ = attached;
+	FxController::getInstance().getSettings().setBool("settings_attached", attached);
+
+	dock(); // Detaching leaves it where it is
+}
+
+void FxSettingsDialog::setContentHeight(int height)
+{
+	settings_content_->setSize(SettingsComponent::WIDTH, jmax(200, height));
+	setContent(settings_content_.get()); // Same content: refits the window
+}
+
+void FxSettingsDialog::dock()
+{
+	if (!isOpen())
+		return;
+
+	auto main_bounds = main_window_.getBounds();
+	auto* display = Desktop::getInstance().getDisplays().getDisplayForRect(main_bounds);
+#if JUCE_MAJOR_VERSION >= 9
+	auto screen = display != nullptr ? display->userBounds.toNearestInt() : main_bounds;
+#else
+	auto screen = display != nullptr ? display->userArea : main_bounds;
+#endif
+
+	// Same height as the main window: the window adds the title bar and the bottom corner radius
+	auto chrome = getHeight() - settings_content_->getHeight();
+	auto content_height = main_bounds.getHeight() - chrome;
+	if (content_height != settings_content_->getHeight())
+		setContentHeight(content_height);
+
+	if (!attached_)
+		return;
+
+	auto right_fits = main_bounds.getRight() + DOCK_GAP + getWidth() <= screen.getRight();
+	auto left_fits = main_bounds.getX() - DOCK_GAP - getWidth() >= screen.getX();
+	auto on_right = right_fits || !left_fits;
+
+	setTopLeftPosition(on_right ? main_bounds.getRight() + DOCK_GAP : main_bounds.getX() - DOCK_GAP - getWidth(), main_bounds.getY());
+	setAlwaysOnTop(main_window_.isAlwaysOnTop());
+}
+
+Component* FxSettingsDialog::getDragTarget()
+{
+	// Attached, dragging its title bar moves the main window, which carries the panel along
+	return attached_ ? static_cast<Component*>(&main_window_) : this;
+}
+
 void FxSettingsDialog::closeButtonPressed()
 {
-	exitModalState(0);
-	removeFromDesktop();
+	close();
 }
 
 void FxSettingsDialog::lookAndFeelChanged()
@@ -192,69 +278,61 @@ void FxSettingsDialog::lookAndFeelChanged()
 void FxSettingsDialog::handleAsyncUpdate()
 {
 	auto page = settings_content_ != nullptr ? settings_content_->getPage() : Page::Presets;
+	auto height = settings_content_ != nullptr ? settings_content_->getHeight() : SettingsComponent::HEIGHT;
 
 	built_theme_mode_ = FxTheme::getThemeMode();
 	built_language_ = FxController::getInstance().getLanguage();
 
 	auto content = std::make_unique<SettingsComponent>(page);
+	content->setSize(SettingsComponent::WIDTH, height);
 	setContent(content.get());
 	settings_content_ = std::move(content);
+	dock();
 	repaint();
 }
 
 void FxSettingsDialog::paint(Graphics& g)
 {
 	FxWindow::paint(g);
-
-	g.setColour(Colour(FXCOLOR(Outline)).withAlpha(1.0f));
-	g.drawLine((float)SEPARATOR_X, (float)title_bar_.getBottom(), (float)SEPARATOR_X, (float)getLocalBounds().getBottom());
 }
 
-void FxSettingsDialog::SettingsButton::paint(Graphics& g)
+void FxSettingsDialog::SettingsButton::paintButton(Graphics& g, bool highlighted, bool)
 {
-	auto bounds = getLocalBounds();
+	auto bounds = getLocalBounds().toFloat();
+	auto selected = getToggleState();
+	auto accent = Colour(FXCOLOR(ImageButton)).withAlpha(1.0f);
 
-	if (getToggleState())
+	// Soft pill behind the open page and under the pointer; no outlines
+	if (selected)
 	{
-		g.setColour(Colour(FXCOLOR(MenuHighlightBackground)).withAlpha(1.0f));
+		g.setColour(accent.withAlpha(0.14f));
+		g.fillRoundedRectangle(bounds, 9.0f);
 	}
-	else
+	else if (highlighted)
 	{
-		g.setColour(Colour(FXCOLOR(MenuBackground)).withAlpha(1.0f));
+		g.setColour(Colour(FXCOLOR(HighlightedText)).withAlpha(0.05f));
+		g.fillRoundedRectangle(bounds, 9.0f);
 	}
-	auto rect = juce::Rectangle<float>(0, 0, (float)bounds.getHeight(), (float)bounds.getHeight());
-	g.fillRoundedRectangle(rect, (float)bounds.getHeight()/4);
 
-	image_->drawWithin(g, rect.reduced(10, 10), RectanglePlacement::centred, 1.0f);
-
-	if (getToggleState())
+	if (image_ != nullptr)
 	{
-		g.setColour(Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f));
+		auto icon = image_->createCopy();
+		if (selected)
+			icon->replaceColour(Colour(0xff7e7e7e), accent);
+		icon->drawWithin(g, juce::Rectangle<float>(12.0f, (bounds.getHeight() - 18.0f) / 2.0f, 18.0f, 18.0f), RectanglePlacement::centred, 1.0f);
 	}
-	else
-	{
-		g.setColour(Colour(FXCOLOR(DefaultText)).withAlpha(1.0f));
-	}
-	auto w = bounds.getWidth() - bounds.getHeight() + 5;
 
+	g.setColour(selected ? Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f) : Colour(FXCOLOR(DefaultText)).withAlpha(1.0f));
 	auto& theme = dynamic_cast<FxTheme&>(getLookAndFeel());
-	g.setFont(theme.getNormalFont().withHeight(15.0f));
-	g.drawText(TRANS(getName()), juce::Rectangle<int>(bounds.getHeight()+5, 0, w, bounds.getHeight()), Justification::centredLeft);
-
-	// Accent bar marking the open page
-	if (getToggleState())
-	{
-		g.setColour(Colour(FXCOLOR(ImageButton)).withAlpha(1.0f));
-		g.fillRoundedRectangle(juce::Rectangle<float>((float)bounds.getWidth() - 4.0f, 10.0f, 3.0f, (float)bounds.getHeight() - 20.0f), 1.5f);
-	}
+	g.setFont(theme.getNormalFont().withHeight(14.5f));
+	g.drawText(TRANS(getName()), bounds.withLeft(40.0f).toNearestInt(), Justification::centredLeft, true);
 }
 
 bool FxSettingsDialog::keyPressed(const KeyPress& key)
 {
 	if (key == KeyPress::escapeKey)
 	{
-		exitModalState(0);
-		removeFromDesktop();
+		close();
 		return true;
 	}
 
@@ -286,10 +364,11 @@ FxSettingsDialog::SettingsComponent::SettingsComponent(Page page) : page_(page)
 	panes_.add(new AppearanceSettingsPane());
 	panes_.add(new GeneralSettingsPane());
 	panes_.add(new AboutSettingsPane());
-	for (auto* pane : panes_)
-	{
-		addChildComponent(pane);
-	}
+
+	page_viewport_.setScrollBarsShown(true, false);
+	page_viewport_.setScrollBarThickness(6);
+	page_viewport_.setScrollOnDragMode(Viewport::ScrollOnDragMode::never);
+	addAndMakeVisible(page_viewport_);
 
     setSize(WIDTH, HEIGHT);
 	showPage(page);
@@ -304,6 +383,32 @@ void FxSettingsDialog::SettingsComponent::showPage(Page page)
 		page_buttons_[i]->setToggleState(selected, NotificationType::dontSendNotification);
 		panes_[i]->setVisible(selected);
 	}
+
+	auto* pane = panes_[static_cast<int>(page)];
+	if (page_viewport_.getViewedComponent() != pane)
+	{
+		page_viewport_.setViewedComponent(pane, false); // The panes are owned by panes_
+		page_viewport_.setViewPosition(0, 0);
+	}
+	layoutPage();
+}
+
+void FxSettingsDialog::SettingsComponent::layoutPage()
+{
+	auto* pane = page_viewport_.getViewedComponent();
+	if (pane == nullptr)
+		return;
+
+	// Lay the page out at its full height, then make it at least as tall as the view
+	auto width = page_viewport_.getWidth() - 8;
+	pane->setSize(width, 2000);
+	auto bottom = 0;
+	for (auto* child : pane->getChildren())
+	{
+		if (child->isVisible())
+			bottom = jmax(bottom, child->getBottom());
+	}
+	pane->setSize(width, jmax(page_viewport_.getHeight(), bottom + 16));
 }
 
 void FxSettingsDialog::SettingsComponent::resized()
@@ -313,11 +418,8 @@ void FxSettingsDialog::SettingsComponent::resized()
 		page_buttons_[i]->setBounds(BUTTON_X, BUTTON_Y + i * (BUTTON_HEIGHT + BUTTON_GAP), BUTTON_WIDTH, BUTTON_HEIGHT);
 	}
 
-	juce::Rectangle<int> pane_rect(SEPARATOR_X + 1, 1, getWidth() - SEPARATOR_X + 1, getHeight() - 1);
-	for (auto* pane : panes_)
-	{
-		pane->setBounds(pane_rect);
-	}
+	page_viewport_.setBounds(SIDEBAR_WIDTH, 0, getWidth() - SIDEBAR_WIDTH, getHeight());
+	layoutPage();
 }
 
 void  FxSettingsDialog::SettingsComponent::buttonClicked(Button* button)
@@ -365,6 +467,7 @@ void FxSettingsDialog::SettingsPane::styleHint(Label& label)
 void FxSettingsDialog::SettingsPane::styleToggle(ToggleButton& toggle)
 {
 	toggle.setMouseCursor(MouseCursor::PointingHandCursor);
+	toggle.getProperties().set(FxTheme::SWITCH_PROPERTY, true); // Drawn as a switch, not a check box
 	toggle.setColour(ToggleButton::ColourIds::tickColourId, Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f));
 	toggle.setColour(ToggleButton::ColourIds::textColourId, Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f));
 	toggle.setWantsKeyboardFocus(true);
@@ -392,8 +495,8 @@ void FxSettingsDialog::SettingsPane::styleTextEditor(TextEditor& editor)
 	editor.setFont(theme.getNormalFont());
 	editor.setIndents(8, 6);
 	editor.setColour(TextEditor::ColourIds::backgroundColourId, Colour(FXCOLOR(DefaultFill)).withAlpha(1.0f));
-	editor.setColour(TextEditor::ColourIds::outlineColourId, Colour(FXCOLOR(MenuBackground)).withAlpha(1.0f));
-	editor.setColour(TextEditor::ColourIds::focusedOutlineColourId, Colour(FXCOLOR(DefaultText)).withAlpha(1.0f));
+	editor.setColour(TextEditor::ColourIds::outlineColourId, Colours::transparentBlack);
+	editor.setColour(TextEditor::ColourIds::focusedOutlineColourId, Colour(FXCOLOR(ImageButton)).withAlpha(0.6f));
 	editor.setInputRestrictions(64);
 }
 
@@ -408,9 +511,9 @@ FxSettingsDialog::PresetsSettingsPane::PresetsSettingsPane() : SettingsPane("Pre
 	list_.setRowHeight(ROW_HEIGHT);
 	list_.setMultipleSelectionEnabled(true);
 	// Standard list selection: click selects one, Ctrl-click adds or removes, Shift-click selects a range, Ctrl+A all
-	list_.setColour(ListBox::backgroundColourId, Colour(FXCOLOR(DefaultFill)).withAlpha(1.0f));
-	list_.setColour(ListBox::outlineColourId, Colour(FXCOLOR(MenuBackground)).withAlpha(1.0f));
-	list_.setOutlineThickness(1);
+	// The pane paints a rounded card behind the list; the list itself has no fill or outline
+	list_.setColour(ListBox::backgroundColourId, Colours::transparentBlack);
+	list_.setOutlineThickness(0);
 	list_.getViewport()->setScrollBarThickness(6);
 	list_.setTitle(TRANS("Presets"));
 
@@ -528,15 +631,11 @@ void FxSettingsDialog::PresetsSettingsPane::paintListBoxItem(int row, Graphics& 
 
 	if (selected)
 	{
+		// Soft rounded highlight with a short accent pill at the left
 		g.setColour(accent.withAlpha(0.16f));
-		g.fillRect(0, 0, width, height);
-	}
-
-	if (selected)
-	{
-		// Accent bar at the left edge marks selected rows
+		g.fillRoundedRectangle(juce::Rectangle<float>(0.0f, 1.0f, (float)width, (float)height - 2.0f), 6.0f);
 		g.setColour(accent);
-		g.fillRect(0, 0, 3, height);
+		g.fillRoundedRectangle(juce::Rectangle<float>(3.0f, 7.0f, 3.0f, (float)height - 14.0f), 1.5f);
 	}
 
 	// Tags on the right: hidden, modified, own preset
@@ -752,10 +851,10 @@ void FxSettingsDialog::PresetsSettingsPane::resized()
 
 	list_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
 	y = list_title_.getBottom();
-	list_hint_.setBounds(X_MARGIN, y, width, 18);
-	y = list_hint_.getBottom() + 4;
-	list_.setBounds(X_MARGIN, y, width, ROW_HEIGHT * LIST_ROWS + 2);
-	y = list_.getBottom() + 8;
+	list_hint_.setBounds(X_MARGIN, y, width, 30); // Two lines
+	y = list_hint_.getBottom() + 2;
+	list_.setBounds(X_MARGIN + 4, y + 4, width - 8, ROW_HEIGHT * LIST_ROWS);
+	y = list_.getBottom() + 4 + 10;
 	hide_button_.setBounds(X_MARGIN, y, third, BUTTON_HEIGHT);
 	show_button_.setBounds(hide_button_.getRight() + BUTTON_GAP, y, third, BUTTON_HEIGHT);
 	delete_button_.setBounds(show_button_.getRight() + BUTTON_GAP, y, third, BUTTON_HEIGHT);
@@ -786,6 +885,9 @@ void FxSettingsDialog::PresetsSettingsPane::resized()
 void FxSettingsDialog::PresetsSettingsPane::paint(Graphics& g)
 {
 	g.fillAll(getLookAndFeel().findColour(ResizableWindow::backgroundColourId));
+
+	g.setColour(Colour(FXCOLOR(DefaultFill)).withAlpha(1.0f));
+	g.fillRoundedRectangle(getListCard(), 10.0f);
 
 	setText();
 
@@ -832,12 +934,8 @@ FxSettingsDialog::AudioSettingsPane::AudioSettingsPane() :
 {
 	setFocusContainerType(FocusContainerType::keyboardFocusContainer);
 
-	output_preference_title_.setColour(Label::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	output_preference_title_.setJustificationType(Justification::centredLeft);
-
-	output_preference_.setMouseCursor(MouseCursor::PointingHandCursor);
-	output_preference_.setWantsKeyboardFocus(true);
-	output_preference_.setEnabled(true);
+	styleSectionTitle(output_preference_title_);
+	styleHint(output_preference_hint_);
 
 	styleToggle(prioritize_new_output_toggle_);
 
@@ -847,6 +945,7 @@ FxSettingsDialog::AudioSettingsPane::AudioSettingsPane() :
 	setText();
 
 	addAndMakeVisible(&output_preference_title_);
+	addAndMakeVisible(&output_preference_hint_);
 	addAndMakeVisible(&output_preference_);
 	addAndMakeVisible(&prioritize_new_output_toggle_);
 }
@@ -860,27 +959,19 @@ void FxSettingsDialog::AudioSettingsPane::resized()
 	auto bounds = getLocalBounds().withLeft(X_MARGIN).withTop(Y_MARGIN).withHeight(TITLE_HEIGHT);
 	title_.setBounds(bounds);
 
-	output_preference_title_.setBounds(X_MARGIN, ENDPOINT_Y, LABEL_WIDTH, LABEL_HEIGHT);
-	int y = output_preference_title_.getBottom() + 10;
-	auto width = getWidth() - ((X_MARGIN + 5) * 2);
+	auto width = getWidth() - X_MARGIN * 2 - 10;
+	output_preference_title_.setBounds(X_MARGIN, CONTENT_Y, width, SECTION_TITLE_HEIGHT);
+	output_preference_hint_.setBounds(X_MARGIN, output_preference_title_.getBottom(), width, 32);
+	int y = output_preference_hint_.getBottom() + 4;
 	output_preference_.setBounds(X_MARGIN, y, width, OUTPUT_PREFERENCE_HEIGHT);
 
     y = output_preference_.getBottom() + 10;
     prioritize_new_output_toggle_.setBounds(X_MARGIN, y, width, TOGGLE_BUTTON_HEIGHT);
-
-	auto group_x = static_cast<float>(output_preference_title_.getX() - GROUP_MARGIN);
-	auto group_y = static_cast<float>(output_preference_title_.getY() - GROUP_MARGIN);
-	auto group_width = static_cast<float>(output_preference_.getRight() - group_x + GROUP_MARGIN);
-	auto group_height = static_cast<float>(prioritize_new_output_toggle_.getBottom() - group_y + GROUP_MARGIN);
-	output_preference_bounds_ = juce::Rectangle<float>(group_x, group_y, group_width, group_height);
 }
 
 void FxSettingsDialog::AudioSettingsPane::paint(Graphics& g)
 {
 	g.fillAll(getLookAndFeel().findColour(ResizableWindow::backgroundColourId));
-
-	g.setFillType(FillType(Colour(FXCOLOR(DefaultFill)).withAlpha(0.2f)));
-	g.fillRoundedRectangle(output_preference_bounds_, 8);
 
 	setText();
 
@@ -891,8 +982,10 @@ void FxSettingsDialog::AudioSettingsPane::setText()
 {
 	auto& theme = dynamic_cast<FxTheme&>(LookAndFeel::getDefaultLookAndFeel());
 
-	output_preference_title_.setFont(theme.getNormalFont().withHeight(15.0f));
+	output_preference_title_.setFont(theme.getNormalFont());
 	output_preference_title_.setText(TRANS("Output Device Preference"), NotificationType::dontSendNotification);
+	output_preference_hint_.setFont(theme.getSmallFont());
+	output_preference_hint_.setText(TRANS("Drag a device to change its priority, or select it and press Shift+Up or Shift+Down. Each device can have its own preset."), NotificationType::dontSendNotification);
 
 	prioritize_new_output_toggle_.setButtonText(TRANS("Prioritize new output devices"));
 }
@@ -1011,6 +1104,13 @@ FxSettingsDialog::AppearanceSettingsPane::AppearanceSettingsPane() : SettingsPan
 	always_on_top_toggle_.setToggleState(FxController::getInstance().isAlwaysOnTop(), NotificationType::dontSendNotification);
 	always_on_top_toggle_.onClick = [this]() { FxController::getInstance().setAlwaysOnTop(always_on_top_toggle_.getToggleState()); };
 
+	styleToggle(attach_settings_toggle_);
+	attach_settings_toggle_.setToggleState(FxController::getInstance().getSettings().getBool("settings_attached", true), NotificationType::dontSendNotification);
+	attach_settings_toggle_.onClick = [this]() {
+		if (auto* dialog = findParentComponentOfClass<FxSettingsDialog>())
+			dialog->setAttached(attach_settings_toggle_.getToggleState());
+	};
+
 	addAndMakeVisible(theme_title_);
 	addAndMakeVisible(dark_button_);
 	addAndMakeVisible(light_button_);
@@ -1018,8 +1118,19 @@ FxSettingsDialog::AppearanceSettingsPane::AppearanceSettingsPane() : SettingsPan
 	addAndMakeVisible(accent_hint_);
 	addAndMakeVisible(window_title_);
 	addAndMakeVisible(always_on_top_toggle_);
+	addAndMakeVisible(attach_settings_toggle_);
 
 	setText();
+}
+
+void FxSettingsDialog::AppearanceSettingsPane::visibilityChanged()
+{
+	if (isVisible())
+	{
+		always_on_top_toggle_.setToggleState(FxController::getInstance().isAlwaysOnTop(), NotificationType::dontSendNotification);
+		dark_button_.setToggleState(FxTheme::getThemeMode() == FxThemeMode::Dark, NotificationType::dontSendNotification);
+		light_button_.setToggleState(FxTheme::getThemeMode() == FxThemeMode::Light, NotificationType::dontSendNotification);
+	}
 }
 
 void FxSettingsDialog::AppearanceSettingsPane::showCustomPicker()
@@ -1028,7 +1139,7 @@ void FxSettingsDialog::AppearanceSettingsPane::showCustomPicker()
 	auto initial = current.isTransparent() ? FxTheme::previewAccent(current) : current;
 
 	auto* custom = swatches_.getLast();
-	// Hosted inside the dialog: as a desktop window it would open behind the modal dialog.
+	// Hosted inside the settings panel, so it stays with it
 	auto* host = custom->getTopLevelComponent();
 	CallOutBox::launchAsynchronously(std::make_unique<AccentPicker>(initial), host->getLocalArea(custom, custom->getLocalBounds()), host);
 }
@@ -1061,6 +1172,7 @@ void FxSettingsDialog::AppearanceSettingsPane::resized()
 	window_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
 	y = window_title_.getBottom() + 2;
 	always_on_top_toggle_.setBounds(X_MARGIN, y, width, TOGGLE_BUTTON_HEIGHT);
+	attach_settings_toggle_.setBounds(X_MARGIN, always_on_top_toggle_.getBottom() + 4, width, TOGGLE_BUTTON_HEIGHT);
 }
 
 void FxSettingsDialog::AppearanceSettingsPane::paint(Graphics& g)
@@ -1091,6 +1203,7 @@ void FxSettingsDialog::AppearanceSettingsPane::setText()
 
 	window_title_.setText(TRANS("Window"), NotificationType::dontSendNotification);
 	always_on_top_toggle_.setButtonText(TRANS("Always On Top"));
+	attach_settings_toggle_.setButtonText(TRANS("Attach settings to the main window"));
 }
 
 //==============================================================================

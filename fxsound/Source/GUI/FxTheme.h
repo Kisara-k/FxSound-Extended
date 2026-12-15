@@ -77,6 +77,13 @@ public:
 
 	Font getTextButtonFont(TextButton&, int button_height) override;
 
+	// Fork: soft controls without outlines. A ToggleButton with SWITCH_PROPERTY set is drawn as a switch.
+	static constexpr const char* SWITCH_PROPERTY = "fxSwitch";
+	void drawButtonBackground(Graphics& g, Button& button, const Colour& background_colour, bool highlighted, bool down) override;
+	void drawToggleButton(Graphics& g, ToggleButton& button, bool highlighted, bool down) override;
+	void fillTextEditorBackground(Graphics& g, int width, int height, TextEditor& editor) override;
+	void drawTextEditorOutline(Graphics& g, int width, int height, TextEditor& editor) override;
+
     juce::Rectangle<int> getTooltipBounds(const String& tipText, Point<int> screenPos, juce::Rectangle<int> parentArea) override;
     void drawTooltip(Graphics&, const String& text, int width, int height) override;
 

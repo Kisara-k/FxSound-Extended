@@ -33,10 +33,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //==============================================================================
 /*
-	The settings window (fork: opened from the title bar's gear button).
+	The settings panel (fork: toggled by the title bar's gear button).
 	Pages: Presets, Audio, Appearance, General, About.
-	A single instance is shown with show(); it rebuilds its content when the theme mode or the
-	language changes, so every control picks up the new colours and text.
+	The main window owns one instance. It is not modal: the main window stays usable while it is
+	open. Attached (the default), it sits beside the main window with a small gap, on its right or on its left
+	when the screen has no room, with the same height; it is a window owned by the main window, so
+	Windows keeps it above, minimizes it and moves it with the main window. Detached, it is the same
+	panel at the same height, but stays where it is put.
+	It rebuilds its content when the theme mode or the language changes, so every control picks up
+	the new colours and text.
 */
 
 class FxSettingsDialog : public FxWindow, private AsyncUpdater
@@ -44,11 +49,23 @@ class FxSettingsDialog : public FxWindow, private AsyncUpdater
 public:
 	enum class Page { Presets = 0, Audio, Appearance, General, About, NumPages };
 
-	// Opens the settings window on the given page, or brings the open one to the front.
+	// Shows the main window and opens its settings panel on the given page (tray menu, shortcuts).
 	static void show(Page page = Page::Presets);
 
-    FxSettingsDialog(Page page);
+    explicit FxSettingsDialog(FxWindow& main_window);
     ~FxSettingsDialog();
+
+	void open(Page page);
+	void close();
+	bool isOpen() const;
+
+	// Follows the main window's height, and its position while attached. Call after it moves or resizes.
+	void dock();
+
+	bool isAttached() const { return attached_; }
+	void setAttached(bool attached);
+
+	std::function<void()> onOpenChanged;
 
 	void closeButtonPressed() override;
 
@@ -57,10 +74,13 @@ public:
 	bool keyPressed(const KeyPress& key) override;
 
 private:
-	static constexpr int SEPARATOR_X = 152;
+	static constexpr int SIDEBAR_WIDTH = 156;
+	static constexpr int DOCK_GAP = 10; // Attached, it still reads as its own panel
 
+	Component* getDragTarget() override;
 	void lookAndFeelChanged() override;
 	void handleAsyncUpdate() override;
+	void setContentHeight(int height);
 
 	class SettingsButton : public Button
 	{
@@ -76,8 +96,7 @@ private:
 			image_ = image->createCopy();
 		}
 
-		void paintButton(Graphics &, bool, bool) override {}
-		void paint(Graphics& g) override;
+		void paintButton(Graphics& g, bool highlighted, bool down) override;
 
 	private:
 		std::unique_ptr<Drawable> image_;
@@ -93,9 +112,9 @@ private:
         void paint(Graphics& g) override;
 
 		static constexpr int X_MARGIN = 20;
-		static constexpr int Y_MARGIN = 5;
+		static constexpr int Y_MARGIN = 8;
 		static constexpr int TITLE_HEIGHT = 24;
-		static constexpr int CONTENT_Y = 50;
+		static constexpr int CONTENT_Y = 46;
 		static constexpr int SECTION_TITLE_HEIGHT = 20;
 		static constexpr int SECTION_GAP = 22;
 		static constexpr int BUTTON_HEIGHT = 28;
@@ -126,7 +145,7 @@ private:
 
 	private:
 		static constexpr int ROW_HEIGHT = 26;
-		static constexpr int LIST_ROWS = 7;
+		static constexpr int LIST_ROWS = 6;
 
 		void modelChanged(FxModel::Event model_event) override;
 
@@ -139,6 +158,7 @@ private:
 
 		void refresh();
 		void refreshListButtons();
+		juce::Rectangle<float> getListCard() const { return list_.getBounds().toFloat().expanded(4.0f); }
 		void setText();
 		StringArray getSelectedNames(bool user_presets_only = false) const;
 		void deleteSelected();
@@ -183,21 +203,16 @@ private:
 		void paint(Graphics& g) override;
 
 	private:
-		static constexpr int GROUP_MARGIN = 10;
-		static constexpr int ENDPOINT_Y = 50;
-		static constexpr int LABEL_WIDTH = 220;
-		static constexpr int OUTPUT_PREFERENCE_HEIGHT = 260;
-		static constexpr int LABEL_HEIGHT = 14;
+		static constexpr int OUTPUT_PREFERENCE_HEIGHT = 236; // Five rows, then it scrolls
 
 		void setText();
 
 		void visibilityChanged() override;
 
 		Label output_preference_title_;
+		Label output_preference_hint_;
 		FxOutputPreference output_preference_;
 		ToggleButton prioritize_new_output_toggle_;
-
-		juce::Rectangle<float> output_preference_bounds_;
 	};
 
 	// One round colour swatch in the Appearance page. The custom swatch shows the custom accent
@@ -235,6 +250,7 @@ private:
 
 		void setText();
 		void showCustomPicker();
+		void visibilityChanged() override; // Settings also changed from the tray menu
 
 		Label theme_title_;
 		TextButton dark_button_;
@@ -246,6 +262,7 @@ private:
 
 		Label window_title_;
 		ToggleButton always_on_top_toggle_;
+		ToggleButton attach_settings_toggle_;
 	};
 
 	class GeneralSettingsPane : public SettingsPane
@@ -258,7 +275,7 @@ private:
 		void paint(Graphics& g) override;
 
 	private:
-		static constexpr int LANGUAGE_SWITCH_Y = 50;
+		static constexpr int LANGUAGE_SWITCH_Y = CONTENT_Y;
 		static constexpr int HOTKEY_LABEL_X = X_MARGIN + 25;
 		static constexpr int HOTKEY_LABEL_HEIGHT = 20;
 		static constexpr int LANGUAGE_LABEL_HEIGHT = 24;
@@ -308,11 +325,12 @@ private:
 		TextButton donate_button_;
 	};
 
+	// Sidebar of pages plus the open page, which scrolls when the panel is shorter than the page
 	class SettingsComponent : public Component, public Button::Listener
 	{
 	public:
-        static constexpr int WIDTH = 620;
-        static constexpr int HEIGHT = 590;
+        static constexpr int WIDTH = 600;
+        static constexpr int HEIGHT = 590; // Until it first takes the main window's height
 
 		SettingsComponent(Page page);
         ~SettingsComponent() = default;
@@ -325,25 +343,28 @@ private:
 		void buttonClicked(Button* button) override;
 
 	private:
-		static constexpr int BUTTON_X = 20;
-		static constexpr int BUTTON_Y = 40;
-		static constexpr int BUTTON_WIDTH = 150;
-		static constexpr int BUTTON_HEIGHT = 40;
-		static constexpr int BUTTON_GAP = 14;
+		static constexpr int BUTTON_X = 12;
+		static constexpr int BUTTON_Y = 10;
+		static constexpr int BUTTON_WIDTH = SIDEBAR_WIDTH - 24;
+		static constexpr int BUTTON_HEIGHT = 38;
+		static constexpr int BUTTON_GAP = 4;
+
+		void layoutPage();
 
 		OwnedArray<SettingsButton> page_buttons_;
 		OwnedArray<Component> panes_;
+		Viewport page_viewport_;
 		Page page_;
 	};
 
+	FxWindow& main_window_;
+	bool attached_;
 	std::unique_ptr<SettingsComponent> settings_content_;
 	TooltipWindow tooltip_window_;
 
 	// What the content was built for, to rebuild it only when the theme mode or language changes.
 	FxThemeMode built_theme_mode_;
 	String built_language_;
-
-	static Component::SafePointer<FxSettingsDialog> instance_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FxSettingsDialog)
 };

@@ -475,6 +475,79 @@ Font FxTheme::getTextButtonFont(TextButton&, int button_height)
 #endif
 }
 
+void FxTheme::drawButtonBackground(Graphics& g, Button& button, const Colour& background_colour, bool highlighted, bool down)
+{
+	auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
+	auto radius = jmin(8.0f, bounds.getHeight() / 2.0f);
+
+	auto colour = background_colour;
+	if (!button.isEnabled())
+		colour = colour.withMultipliedAlpha(0.5f);
+	else if (down)
+		colour = colour.contrasting(0.12f);
+	else if (highlighted)
+		colour = colour.contrasting(0.06f);
+
+	// Segmented buttons (connected edges) keep square corners where they meet
+	Path shape;
+	shape.addRoundedRectangle(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight(), radius, radius,
+		!button.isConnectedOnLeft() && !button.isConnectedOnTop(), !button.isConnectedOnRight() && !button.isConnectedOnTop(),
+		!button.isConnectedOnLeft() && !button.isConnectedOnBottom(), !button.isConnectedOnRight() && !button.isConnectedOnBottom());
+	g.setColour(colour);
+	g.fillPath(shape);
+
+	// A selected segment is marked with a soft accent tint, not an outline
+	if (button.getToggleState() && button.getRadioGroupId() != 0)
+	{
+		g.setColour(Colour(FXCOLOR(ImageButton)).withAlpha(0.28f));
+		g.fillPath(shape);
+	}
+}
+
+void FxTheme::drawToggleButton(Graphics& g, ToggleButton& button, bool highlighted, bool down)
+{
+	if (!button.getProperties()[SWITCH_PROPERTY])
+	{
+		LookAndFeel_V4::drawToggleButton(g, button, highlighted, down);
+		return;
+	}
+
+	constexpr float track_width = 32.0f;
+	constexpr float track_height = 18.0f;
+	auto alpha = button.isEnabled() ? 1.0f : 0.4f;
+	auto on = button.getToggleState();
+
+	auto track = juce::Rectangle<float>(2.0f, (button.getHeight() - track_height) / 2.0f, track_width, track_height);
+	auto off_colour = Colour(FXCOLOR(DefaultText)).withAlpha(highlighted ? 0.45f : 0.32f);
+	g.setColour((on ? Colour(FXCOLOR(ImageButton)).withAlpha(1.0f) : off_colour).withMultipliedAlpha(alpha));
+	g.fillRoundedRectangle(track, track_height / 2.0f);
+
+	auto knob_size = track_height - 4.0f;
+	auto knob = juce::Rectangle<float>(on ? track.getRight() - knob_size - 2.0f : track.getX() + 2.0f, track.getY() + 2.0f, knob_size, knob_size);
+	g.setColour(Colours::white.withAlpha(alpha));
+	g.fillEllipse(knob);
+
+	g.setColour(button.findColour(ToggleButton::textColourId).withMultipliedAlpha(alpha));
+	g.setFont(getNormalFont().withHeight(14.0f));
+	g.drawFittedText(button.getButtonText(), button.getLocalBounds().withTrimmedLeft((int)track_width + 12), Justification::centredLeft, 2);
+}
+
+void FxTheme::fillTextEditorBackground(Graphics& g, int width, int height, TextEditor& editor)
+{
+	g.setColour(editor.findColour(TextEditor::backgroundColourId));
+	g.fillRoundedRectangle(juce::Rectangle<float>(0.0f, 0.0f, (float)width, (float)height), jmin(8.0f, height / 2.0f));
+}
+
+void FxTheme::drawTextEditorOutline(Graphics& g, int width, int height, TextEditor& editor)
+{
+	// Only a soft ring while typing; no resting outline
+	if (editor.isEnabled() && editor.hasKeyboardFocus(true) && !editor.isReadOnly())
+	{
+		g.setColour(editor.findColour(TextEditor::focusedOutlineColourId));
+		g.drawRoundedRectangle(juce::Rectangle<float>(0.0f, 0.0f, (float)width, (float)height).reduced(0.75f), jmin(8.0f, height / 2.0f), 1.5f);
+	}
+}
+
 Font FxTheme::getNormalFont()
 {
 #if JUCE_MAJOR_VERSION >= 8

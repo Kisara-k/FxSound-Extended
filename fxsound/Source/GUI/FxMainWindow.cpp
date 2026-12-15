@@ -49,6 +49,7 @@ FxMainWindow::FxMainWindow() : power_button_(L"powerButton"), resize_button_(L"r
 	settings_button_.setMouseCursor(MouseCursor::PointingHandCursor);
 	settings_button_.setSize(BUTTON_WIDTH, BUTTON_WIDTH);
 	settings_button_.setEdgeIndent(0); // DrawableButton insets its image by 3 px by default; the gear should fill the button like the power icon
+	settings_button_.setColour(DrawableButton::backgroundOnColourId, Colours::transparentBlack); // Accent while settings is open, no fill
 	settings_button_.setHelpText(TRANS("Settings"));
 	settings_button_.setTooltip(TRANS("Settings"));
 	settings_button_.setWantsKeyboardFocus(true);
@@ -91,9 +92,10 @@ namespace
 	std::unique_ptr<Drawable> createLinkImage(bool on, Colour colour, float size)
 	{
 		auto to_frame = AffineTransform::rotation(-MathConstants<float>::pi / 4.0f).translated(size / 2.0f, size / 2.0f);
-		constexpr float link_length = 8.6f;
-		constexpr float link_height = 6.0f;
-		auto offset = on ? 2.8f : 5.5f; // Off: a 2 px gap, ends kept inside the button
+		// Joined (on) links are a little larger, so both states span about the same length
+		auto link_length = on ? 10.4f : 8.6f;
+		auto link_height = on ? 6.8f : 6.0f;
+		auto offset = on ? 3.7f : 5.5f; // Off: a 2 px gap, ends kept inside the button
 
 		Path links;
 		links.addRoundedRectangle(-offset - link_length / 2.0f, -link_height / 2.0f, link_length, link_height, link_height / 2.0f);
@@ -139,6 +141,7 @@ void FxMainWindow::updateDevicePresetButton()
 
 FxMainWindow::~FxMainWindow()
 {
+	settings_dialog_.reset(); // Its window is owned by this one
 	help_bubble_.removeFromDesktop();
 	FxModel::getModel().removeListener(this);
 }
@@ -243,7 +246,9 @@ void FxMainWindow::setLookAndFeel()
 	settings_image_->replaceColour(icon_grey, Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f));
 	settings_hover_image_ = Drawable::createFromImageData(BinaryData::settings_svg, BinaryData::settings_svgSize);
 	settings_hover_image_->replaceColour(icon_grey, Colour(FXCOLOR(ImageButton)).withAlpha(1.0f));
-	settings_button_.setImages(settings_image_.get(), settings_hover_image_.get());
+	// Accent while the settings panel is open
+	settings_button_.setImages(settings_image_.get(), settings_hover_image_.get(), settings_hover_image_.get(), nullptr,
+		settings_hover_image_.get(), settings_hover_image_.get(), settings_hover_image_.get(), nullptr);
 
 	// Device presets link: text colour when off, accent when on; brighter on hover like the gear
 	const auto link_off = Colour(FXCOLOR(DefaultText)).withAlpha(0.8f);
@@ -344,7 +349,7 @@ bool FxMainWindow::keyPressed(const KeyPress& key)
 {
 	if (key.getModifiers().isAltDown() && key.getKeyCode() == juce::KeyPress::returnKey)
 	{
-		showSettings();
+		toggleSettings();
 		return true;
 	}
 
@@ -363,13 +368,41 @@ void FxMainWindow::visibilityChanged()
 			SetWindowLong(hwnd, GWL_STYLE, style | WS_MINIMIZEBOX);
 		}
 	}
+
+	// Hidden to the tray: the settings panel goes with it
+	if (!isVisible())
+	{
+		hideSettings();
+	}
 }
 
-void FxMainWindow::showSettings()
+void FxMainWindow::showSettings(FxSettingsDialog::Page page)
 {
 	FxController::getInstance().setMenuClicked(true); // The first-run tip points here; stop showing it
 	help_bubble_.setVisible(false);
-	FxSettingsDialog::show();
+
+	if (settings_dialog_ == nullptr)
+	{
+		settings_dialog_ = std::make_unique<FxSettingsDialog>(*this);
+		settings_dialog_->onOpenChanged = [this]() {
+			settings_button_.setToggleState(settings_dialog_ != nullptr && settings_dialog_->isOpen(), NotificationType::dontSendNotification);
+		};
+	}
+	settings_dialog_->open(page);
+}
+
+void FxMainWindow::toggleSettings()
+{
+	if (settings_dialog_ != nullptr && settings_dialog_->isOpen())
+		hideSettings();
+	else
+		showSettings();
+}
+
+void FxMainWindow::hideSettings()
+{
+	if (settings_dialog_ != nullptr)
+		settings_dialog_->close();
 }
 
 void FxMainWindow::buttonClicked(Button* button)
@@ -386,7 +419,7 @@ void FxMainWindow::buttonClicked(Button* button)
 	}
 	else if (button == &settings_button_)
 	{
-		showSettings();
+		toggleSettings();
 	}
 	else if (button == &device_preset_button_)
 	{
@@ -450,6 +483,18 @@ void FxMainWindow::moved()
 			FxController::getInstance().saveWindowPosition(bounds.getX(), bounds.getY());
 		}		
 	}
+
+	if (settings_dialog_ != nullptr)
+		settings_dialog_->dock();
+}
+
+void FxMainWindow::resized()
+{
+	FxWindow::resized();
+
+	// The Pro view's height follows its grids, and the Lite view is smaller: the panel follows
+	if (settings_dialog_ != nullptr)
+		settings_dialog_->dock();
 }
 
 void FxMainWindow::lookAndFeelChanged()

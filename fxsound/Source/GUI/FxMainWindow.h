@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "FxLiteView.h"
 #include "FxProView.h"
 #include "FxPowerButton.h"
+#include "FxSettingsDialog.h"
 
 //==============================================================================
 /*
@@ -50,18 +51,23 @@ public:
     bool keyPressed(const KeyPress& key) override;
     void visibilityChanged() override;
 
+    // The settings panel, attached to this window unless detached in its Appearance page
+    void showSettings(FxSettingsDialog::Page page = FxSettingsDialog::Page::Presets);
+    void toggleSettings();
+    void hideSettings();
+
 private:
     static constexpr int BUTTON_WIDTH = 18;
 
     // Title bar toggle for device presets: chain link (broken when off), accent when on
     void updateDevicePresetButton();
-    void showSettings();
     void buttonClicked(Button* button) override;
     void mouseEnter(const MouseEvent&) override;
     void modelChanged(FxModel::Event model_event) override;
 	void userTriedToCloseWindow() override;
 	void closeButtonPressed() override;
     void moved() override;
+    void resized() override;
 	void lookAndFeelChanged() override;
 
 	FxLiteView lite_view_;
@@ -72,6 +78,7 @@ private:
     DrawableButton settings_button_;
     DrawableButton device_preset_button_;
     BubbleMessageComponent help_bubble_;
+    std::unique_ptr<FxSettingsDialog> settings_dialog_; // Created on first use
 
     std::unique_ptr<Drawable> settings_image_;
     std::unique_ptr<Drawable> settings_hover_image_;

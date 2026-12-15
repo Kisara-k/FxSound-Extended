@@ -138,23 +138,26 @@ void FxWindow::paint(Graphics& g)
 {
 	auto& theme = dynamic_cast<FxTheme&>(getLookAndFeel());
 
+	auto area = juce::Rectangle<float>((float)shadow_width_, (float)shadow_width_, (float)getWidth() - shadow_width_ * 2, (float)getHeight() - shadow_width_ * 2);
+	auto radius = (float)FxTheme::WINDOW_CORNER_RADIUS;
+	Path outline;
+	outline.addRoundedRectangle(area, radius);
+
     if (draw_shadow_ && shadow_width_ != 0)
     {
         DropShadow shadow;
-        Path path;
-        path.addRoundedRectangle(juce::Rectangle<int>(shadow_width_, shadow_width_, getWidth() - shadow_width_ * 2, getHeight() - shadow_width_ * 2), (float)FxTheme::WINDOW_CORNER_RADIUS);
         shadow.radius = shadow_width_;
-        shadow.drawForPath(g, path);
+        shadow.drawForPath(g, outline);
     }
     
 	g.setFillType(FillType(theme.getCurrentColourScheme().getUIColour(LookAndFeel_V4::ColourScheme::windowBackground)));
     if (isOpaque())
     {       
-        g.fillRect((float)shadow_width_, (float)shadow_width_, (float)getWidth() - shadow_width_*2, (float)getHeight() - shadow_width_*2);
+        g.fillRect(area);
     }
     else
     {
-        g.fillRoundedRectangle((float)shadow_width_, (float)shadow_width_, (float)getWidth() - shadow_width_ * 2, (float)getHeight() - shadow_width_ * 2, (float)FxTheme::WINDOW_CORNER_RADIUS);        
+        g.fillPath(outline);
     }
 
 }
@@ -193,7 +196,8 @@ FxWindow::TitleBar::TitleBar(String name)
 	addChildComponent(title_);
 
 	logo_.setInterceptsMouseClicks(false, false);
-	logo_.setAlpha(name_.isEmpty() ? LOGO_ALPHA : 1.0f);
+	logo_.setAlpha(LOGO_ALPHA); // Window titles are subdued too, like the main window logo
+	title_.setAlpha(LOGO_ALPHA);
 	addAndMakeVisible(logo_);
 
 	updateLogo();
@@ -363,7 +367,7 @@ void FxWindow::TitleBar::mouseDown(const MouseEvent& e)
 {
 	dragging_ = true;
 	auto parent = dynamic_cast<FxWindow*>(getParentComponent());
-	dragger_.startDraggingComponent(parent, e);
+	dragger_.startDraggingComponent(parent->getDragTarget(), e);
 }
 
 void FxWindow::TitleBar::mouseDrag(const MouseEvent& e)
@@ -371,7 +375,7 @@ void FxWindow::TitleBar::mouseDrag(const MouseEvent& e)
 	if (dragging_)
 	{
 		auto parent = dynamic_cast<FxWindow*>(getParentComponent());
-		dragger_.dragComponent(parent, e, nullptr);
+		dragger_.dragComponent(parent->getDragTarget(), e, nullptr);
 	}
 }
 

@@ -48,11 +48,27 @@ Settings in `HKCU\Software\DFX`; autostart in `HKCU\...\Run`; user presets as `.
 user's FxSound folder; built-in presets in `Factsoft\` next to the exe's working directory.
 
 ## Settings window (fork)
-The title bar's gear button (and Alt+Enter, and the tray menu) opens one `FxSettingsDialog` (single
-instance). Pages: Presets (preset actions formerly in the menu, factory reset), Audio (output
-preference), Appearance (theme, accent colour, always on top), General, About (version, support,
-updates, donate). The dialog rebuilds its content asynchronously on a theme, accent or language
-change, so every control picks up the new colours.
+The gear button (and Alt+Enter) toggles one `FxSettingsDialog`, owned by `FxMainWindow` and created
+on first use; the tray menu calls `FxSettingsDialog::show`, which shows the main window and opens it.
+Pages: Presets (preset actions formerly in the menu, factory reset), Audio (output preference),
+Appearance (theme, accent colour, always on top, attach settings), General, About (version, support,
+updates, donate). It is not modal. It goes on the desktop as a window owned by the main window
+(JUCE 9 `DesktopWindowOptions::withAssociatedComponent`; plain `addToDesktop(0)` on older JUCE), so
+Windows keeps it above the main window, minimizes it with it and moves it when the main window moves;
+closing removes it from the desktop, so each opening binds to the main window's current peer.
+Attached (setting `settings_attached`, default on) `dock()` puts it on the main window's right, or
+its left when the display has no room, 10 px apart and at the main window's height, so it reads as
+its own rounded panel while moving with the main window. Detached, it is the same panel (same height,
+no shadow) that simply stays where it is put; `FxMainWindow::moved` and `resized` call
+`dock()`, and its title bar drags the main window (`FxWindow::getDragTarget`). Pages sit in a
+`Viewport` and scroll when the panel is shorter than the page. The dialog rebuilds its content
+asynchronously on a theme or language change, so every control picks up the new colours.
+Controls are soft, without outlines: `FxTheme` draws filled rounded buttons (a tinted selected
+segment), text fields with a focus ring only, and toggles marked `FxTheme::SWITCH_PROPERTY` as
+switches. `FxOutputPreference` lays its rows out itself (no `ListBox`): a drag past a 5 px threshold
+lifts a row, the others glide to their new slots (timer easing), the order is saved on release, Esc
+cancels, and the viewport auto-scrolls near its edges. Device config change notices can arrive on an
+audio thread, so the list only triggers an `AsyncUpdater` from them.
 
 ## Preset and device tiles (fork)
 `FxTileGrid` (own file) is a scrollable, wrapping grid of selectable text tiles (a star marks unsaved
@@ -75,7 +91,7 @@ that applies it (`FxController::applyDevicePreset`, called after the output chan
 every successful `setPreset` records the selected preset for the current output
 (`rememberDevicePreset`), except while a device preset is being applied; a device with no preset, or
 a deleted one, takes the current preset. Renames carry over. The settings list hears of changes
-through `DeviceConfig::onDeviceConfigsUpdate`, posted asynchronously so a settings row is never
+through `DeviceConfig::onDeviceConfigsUpdate` and reloads asynchronously, so a settings row is never
 rebuilt inside its own callback. The title bar toggle is a `DrawableButton` like its neighbours, with chain link images built in `FxMainWindow::setLookAndFeel` (broken when off), so it has no focus border or paint code of its own.
 `FxWindow::setContentOverlap` lets a window's content start inside the empty lower edge of the title
 bar; the main window uses 4 px so the panel sits close under the title bar buttons.
@@ -102,6 +118,7 @@ and PDB into `bin\x64\`, which is the working directory that holds the presets. 
 | D3 | Upstream `CLAUDE.md` kept unchanged except an `@AGENTS.md` import; only `AGENTS.md` meets the 500-token budget. | agent | accepted | 2026-12-15-upstream-claude-md-over-budget |
 | D5 | Accent colour applied centrally in `FxTheme` by hue rotation of palette entries and SVG icon text; setting `accent_colour`. | agent | accepted | 2026-12-15-accent-hue-rotation |
 | D4 | JUCE 9.0.5 from the shared download cache, added to the include path by `fxsound/Project/Directory.Build.props`. | owner | accepted | 2026-12-15-juce-in-shared-cache |
+| D6 | Settings is a window owned by the main window and docked beside it with a small gap, not pages embedded in the main window: no main window resize, and detaching is a setting. | agent | accepted | none |
 
 ## Risks and open questions
 - The committed projects require toolset v145 (Visual Studio 2026) and name JUCE at a fixed

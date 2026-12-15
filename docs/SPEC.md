@@ -59,6 +59,8 @@ of own presets, and hides the ones they never use. Independent check: AC11 to AC
 | R12 | P2 | There must be no limit on the number of the user's own presets. | S6 |
 | R13 | P2 | The settings Presets page must list all presets with standard multiple selection (click, Ctrl-click, Shift-click, Ctrl+A, Delete key); selected presets can be hidden and shown again, and selected own presets deleted. Hidden presets are left out of the main window, the tray menu and the next/previous preset shortcuts (the selected preset always stays listed), and stay hidden after a restart and a rename. | S6 |
 | R14 | P2 | A title bar toggle (Device presets, on by default, remembered) must make each output device remember the last preset chosen on it and load it when switching to that device; when off, switching devices keeps the current preset. Turning it on must not change the current sound. | S6 |
+| R15 | P2 | Settings must open as a separate-looking rounded panel beside the main window with a small gap (on its right, or its left when the screen has no room), matching its height and moving, minimizing and hiding with it; the gear toggles the panel and shows the accent colour while it is open; the main window stays fully usable while settings is open; an option lets the panel float detached instead. | S6 |
+| R16 | P2 | The output device preference list must be reordered by dragging rows, with the other rows sliding aside as the dragged row passes them; Shift+Up and Shift+Down still move the selected row, and Esc cancels a drag. | S6 |
 
 ## Non-functional requirements
 | Id | Requirement | Measure |
@@ -118,6 +120,10 @@ of own presets, and hides the ones they never use. Independent check: AC11 to AC
 - [x] AC15 (R14): With device presets on, choosing a preset on one device and switching away and
   back restores it, and a device with no preset keeps the current one; with it off, switching
   devices keeps the current preset. Check: run the app, switch devices, read `device_configs`.
+- [ ] AC16 (R15): Clicking the gear opens settings beside the main window, a small gap apart, with the same height and turns the gear to the accent colour; clicking it again hides the panel; with the panel open, preset tiles, sliders and the power button still respond; moving or resizing the main window keeps the panel attached.
+  Check: run the app, screenshots.
+- [ ] AC17 (R16): Dragging a device row past another moves the other row aside during the drag and saves the new order on release (`device_configs` order changes); Esc during a drag restores the order.
+  Check: run the app, drag, read `device_configs`.
 
 ## Open questions
 - None.

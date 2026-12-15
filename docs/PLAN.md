@@ -17,6 +17,7 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 | M2 | Settings window: gear button, reorganized pages, accent colour | R6 to R9, AC7 to AC10 | active | none (tasks below) |
 | M3 | First upstream contribution | R4, AC4 | planned | none yet |
 | M4 | Compact title bar, preset and device tiles, hidden and unlimited presets, device presets toggle | R10 to R14, AC11 to AC15 | active | none (tasks below) |
+| M5 | Settings as an attached panel, softer settings styling, drag-to-reorder device list | R15, R16, AC16, AC17 | active | none (tasks below) |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
 
@@ -39,6 +40,16 @@ Status: `planned`, `active`, `done`. Each milestone leaves the repository workin
 - [x] T11 Model and controller: hidden flag and setting, undo any preset, delete several, no limit, filtered tray and shortcuts - needs: -; done when: builds; verify: build
 - [ ] T12 `FxTileGrid` and Pro view tiles, up to four rows; Lite combo filtered - needs: T11; done when: AC12; verify: run, screenshots (selection, growth and shrink, star, "+" prompt, device switch verified; right-click menu, typing a name and undo of a non-selected preset open)
 - [ ] T13 Settings Presets page: multi-select list with Hide, Show, Delete - needs: T11; done when: AC13, AC14; verify: run, screenshots, restart (hide, show, restart verified; mouse multi-select, Delete and tray menu open)
+
+## Milestone M5 (on `main`)
+Settled: settings stays its own `FxWindow`, opened as a window owned by the main window (JUCE 9
+`DesktopWindowOptions::withAssociatedComponent`), so Windows keeps it above, minimizes it and moves it
+with the main window; the main window owns the dialog and docks it on move and resize. Embedding the
+pages in the main window was rejected: it would resize the main window and make detaching costly.
+- [x] T14 `FxWindow`: drag target, dimmed named title - needs: -; done when: builds; verify: build
+- [ ] T15 Non-modal docked settings owned by `FxMainWindow`, gear toggle, detach option - needs: T14; done when: AC16; verify: run, screenshots (docked with a gap at the same height, gear toggle and colour, detach and re-attach, main window clickable with the panel open verified; moving and resizing the main window open)
+- [x] T16 Softer settings styling: sidebar, list, buttons, switches, scrolling pages - needs: T15; done when: screenshots reviewed; verify: run, screenshots
+- [ ] T17 Drag-to-reorder `FxOutputPreference` - needs: -; done when: AC17; verify: run, drag, read settings (rows render; a real mouse drag is open: background tools cannot drag)
 
 ## Checkpoints
 - C1 after T4: the app builds from a clean checkout and the working tree is clean. Commit and refresh
