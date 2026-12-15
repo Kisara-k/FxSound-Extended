@@ -23,7 +23,9 @@ Milestone M1 in [PLAN.md](PLAN.md): build and run the app from this checkout. On
   the shared cache: `scripts\build.ps1`, 0 errors, 4 upstream warnings (C4996 x2, C4244, D9025).
 - [verified] Verify passes: build plus DSP tutorial spot values; fxmcp Go tests skipped (Go absent).
 - [verified] Working tree clean after a build (tracked `bin\x64\FxSound.pdb` restored).
-- [unverified] AC2: the built app has not been launched; the installed FxSound was running.
+- [verified] The build runs from `bin\x64` (process path and hash match the build, v1.2.19.0); `--status` reports power on, 3 output devices and existing settings.
+- [unverified] AC2 audible check: toggling power and hearing the change (manual).
+- [verified] AC3: `git diff --name-only upstream/main main` lists only fork-only paths.
 
 ## Done since last handoff
 - JUCE 9.0.5 release zip extracted to the shared cache; `Resources` submodule initialized.
@@ -37,7 +39,7 @@ Milestone M1 in [PLAN.md](PLAN.md): build and run the app from this checkout. On
 - Branch `main`, tracking `origin/main`; `upstream` remote is fxsound2/fxsound-app.
 
 ## Next steps
-1. T5: quit the installed FxSound, run the build per [DEVELOPMENT.md](DEVELOPMENT.md), restart it.
+1. T5: confirm the audible power toggle (AC2), then tick T5 and close M1.
 2. M2: pick a first fork feature or upstream fix.
 
 ## Blockers and open questions

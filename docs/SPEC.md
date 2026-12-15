@@ -66,7 +66,7 @@ S1 to S3. Independent check: the checks of the area changed, plus AC1 and AC3.
 - [ ] AC2 (R2): Given AC1 and the installed FxSound closed, when the built exe is launched from
   `bin\x64` with `--status`, then `%APPDATA%\FxSound\status.json` is rewritten, and toggling power in
   the window audibly changes playback. Check: manual steps in [DEVELOPMENT.md](DEVELOPMENT.md).
-- [ ] AC3 (R3): `git diff --name-only upstream/main main` lists only fork-only paths or intended
+- [x] AC3 (R3): `git diff --name-only upstream/main main` lists only fork-only paths or intended
   features. Check: that command after `git fetch upstream`.
 - [ ] AC4 (R4): For a PR branch, `git diff --name-only upstream/main <branch>` contains none of the
   fork-only paths listed in [ARCHITECTURE.md](ARCHITECTURE.md). Check: that command.
