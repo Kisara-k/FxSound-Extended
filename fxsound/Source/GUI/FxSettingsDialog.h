@@ -115,7 +115,7 @@ private:
 		String name_;
 	};
 
-	class PresetsSettingsPane : public SettingsPane, public FxModel::Listener
+	class PresetsSettingsPane : public SettingsPane, public FxModel::Listener, private ListBoxModel
 	{
 	public:
 		PresetsSettingsPane();
@@ -125,41 +125,50 @@ private:
 		void paint(Graphics& g) override;
 
 	private:
+		static constexpr int ROW_HEIGHT = 26;
+		static constexpr int LIST_ROWS = 7;
+
 		void modelChanged(FxModel::Event model_event) override;
+
+		int getNumRows() override;
+		void paintListBoxItem(int row, Graphics& g, int width, int height, bool selected) override;
+		void selectedRowsChanged(int last_row_selected) override;
+		String getNameForRow(int row) override;
+
 		void refresh();
+		void refreshListButtons();
 		void setText();
+		StringArray getSelectedNames(bool user_presets_only = false) const;
+		void deleteSelected();
 		void saveNewPreset();
 		void renamePreset();
 		bool isNewNameUsable(const String& name) const;
 
-		Label current_title_;
-		Label current_value_;
-		TextButton overwrite_button_;
-		TextButton undo_button_;
+		Label list_title_;
+		Label list_hint_;
+		ListBox list_;
+		TextButton hide_button_;
+		TextButton show_button_;
 		TextButton delete_button_;
 
-		Label save_title_;
-		TextEditor save_editor_;
+		Label current_title_;
+		TextButton overwrite_button_;
+		TextButton undo_button_;
+		TextEditor name_editor_;
 		TextButton save_button_;
-		Label save_error_;
-
-		Label rename_title_;
-		TextEditor rename_editor_;
 		TextButton rename_button_;
-		Label rename_error_;
+		Label name_error_;
 
 		Label share_title_;
 		TextButton import_button_;
 		TextButton export_button_;
-		FxHyperlink download_link_;
-
-		Label reset_title_;
 		TextButton reset_button_;
+		FxHyperlink download_link_;
 
 		Label power_hint_;
 
-		PresetNameInputFilter save_filter_;
-		PresetNameInputFilter rename_filter_;
+		PresetNameInputFilter name_filter_;
+		Array<FxModel::Preset> presets_; // Snapshot shown in the list, in model order
 	};
 
 	class AudioSettingsPane : public SettingsPane
@@ -301,7 +310,7 @@ private:
 	{
 	public:
         static constexpr int WIDTH = 620;
-        static constexpr int HEIGHT = 530;
+        static constexpr int HEIGHT = 590;
 
 		SettingsComponent(Page page);
         ~SettingsComponent() = default;

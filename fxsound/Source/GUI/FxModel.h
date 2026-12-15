@@ -37,6 +37,7 @@ public:
 		String path;
 		PresetType type;
 		bool modified = false;
+		bool hidden = false; // Left out of quick selection (main window, tray, shortcuts)
 	};
 
 	class Listener
@@ -69,6 +70,9 @@ public:
 	Preset getPreset(int preset) const;
 	bool isPresetModified(int preset_index = -1) const;
 	void setPresetModified(int preset_index, bool preset_modified);
+	void setPresetHidden(int preset_index, bool hidden);
+	bool isPresetListed(int preset_index) const; // Shown for quick selection: not hidden, or selected
+	void notifyPresetListChanged();
     bool isPresetNameValid(const String& preset_name);
 
 	bool getPowerState()

@@ -1,0 +1,87 @@
+/*
+FxSound
+Copyright (C) 2025  FxSound LLC
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#pragma once
+
+#include <JuceHeader.h>
+
+//==============================================================================
+// Always-visible choice list: a wrapping grid of selectable text tiles that scrolls vertically when
+// the tiles need more rows than fit. A tile can carry an undo icon (unsaved changes).
+class FxTileGrid : public Component
+{
+public:
+	struct Tile
+	{
+		int id = 0;
+		String text;
+		bool selected = false;
+		bool modified = false;  // Shows the undo icon
+		bool available = true;  // Unavailable tiles are drawn dimmed and can't be chosen
+	};
+
+	static constexpr int TILE_HEIGHT = 28;
+	static constexpr int GAP = 8;
+
+	explicit FxTileGrid(const String& description);
+	~FxTileGrid() override = default;
+
+	void setTiles(const Array<Tile>& tiles);
+	void scrollToSelected();
+
+	std::function<void(int id)> onSelect;
+	std::function<void(int id)> onUndo;
+
+	void resized() override;
+	void lookAndFeelChanged() override;
+	void enablementChanged() override;
+
+private:
+	class TileButton : public Button
+	{
+	public:
+		TileButton(FxTileGrid& owner, const Tile& tile);
+
+		void update(const Tile& tile);
+		int getPreferredWidth() const;
+		const Tile& getTile() const { return tile_; }
+		void updateUndoImages();
+		void resized() override;
+
+	private:
+		static constexpr int PADDING = 11;
+		static constexpr int UNDO_SIZE = 16;
+
+		void paintButton(Graphics& g, bool highlighted, bool down) override;
+		void clicked() override;
+
+		FxTileGrid& owner_;
+		Tile tile_;
+		DrawableButton undo_button_;
+		std::unique_ptr<Drawable> undo_image_;
+		std::unique_ptr<Drawable> undo_hover_image_;
+	};
+
+	void layoutTiles();
+
+	Viewport viewport_;
+	Component content_;
+	OwnedArray<TileButton> tiles_;
+
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FxTileGrid)
+};

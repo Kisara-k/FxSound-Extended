@@ -16,6 +16,7 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 | M1 | Build and run the app from this checkout | R1, R2, R5, AC1, AC2, AC5 | active | none (tasks below) |
 | M2 | Settings window: gear button, reorganized pages, accent colour | R6 to R9, AC7 to AC10 | active | none (tasks below) |
 | M3 | First upstream contribution | R4, AC4 | planned | none yet |
+| M4 | Compact title bar, preset and device tiles, hidden and unlimited presets | R10 to R13, AC11 to AC14 | active | none (tasks below) |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
 
@@ -32,6 +33,12 @@ Status: `planned`, `active`, `done`. Each milestone leaves the repository workin
 - [ ] T7 Settings dialog (built and screenshotted; open: AC8 with a modified user preset and with power off) pages Presets, Audio, Appearance, General, About; async content rebuild on theme, accent or language change - needs: T6; done when: AC8, AC9; verify: build, run, screenshots
 - [x] T8 Title bar: gear replaces menu and donate; Alt+Enter and help tip point to settings; tray opens the same dialog - needs: T7; done when: AC7; verify: screenshot
 - [ ] T9 Verify AC7 to AC10, docs, merge to `main` - needs: T6, T7, T8; verify: Verify command, manual checks
+
+## Milestone M4 (branch `feat/preset-tiles`)
+- [ ] T10 Compact title bar: height, logo size and dimming, icon sizes, no separator - needs: -; done when: AC11; verify: screenshots
+- [ ] T11 Model and controller: hidden flag and setting, undo any preset, delete several, no limit, filtered tray and shortcuts - needs: -; done when: builds; verify: build
+- [ ] T12 `FxTileGrid` and Pro view tiles; Lite combo filtered - needs: T11; done when: AC12; verify: run, screenshots
+- [ ] T13 Settings Presets page: multi-select list with Hide, Show, Delete - needs: T11; done when: AC13, AC14; verify: run, screenshots, restart
 
 ## Checkpoints
 - C1 after T4: the app builds from a clean checkout and the working tree is clean. Commit and refresh

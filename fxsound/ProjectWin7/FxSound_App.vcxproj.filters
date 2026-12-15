@@ -345,6 +345,9 @@
     <ClCompile Include="..\Source\GUI\FxView.cpp">
       <Filter>FxSound\Source\GUI\Views</Filter>
     </ClCompile>
+    <ClCompile Include="..\Source\GUI\FxTileGrid.cpp">
+      <Filter>FxSound\Source\GUI\Views</Filter>
+    </ClCompile>
     <ClCompile Include="..\Source\GUI\FxLiteView.cpp">
       <Filter>FxSound\Source\GUI\Views</Filter>
     </ClCompile>
@@ -1743,6 +1746,9 @@
       <Filter>FxSound\Source\GUI\Views</Filter>
     </ClInclude>
     <ClInclude Include="..\Source\GUI\FxView.h">
+      <Filter>FxSound\Source\GUI\Views</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Source\GUI\FxTileGrid.h">
       <Filter>FxSound\Source\GUI\Views</Filter>
     </ClInclude>
     <ClInclude Include="..\Source\GUI\FxPresetImportDialog.h">

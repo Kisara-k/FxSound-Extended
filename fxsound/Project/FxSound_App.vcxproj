@@ -442,6 +442,7 @@ copy $(TargetDir)$(TargetName).pdb ..\..\bin\$(PlatformTarget)\ /y
     <ClCompile Include="..\Source\GUI\FxPowerButton.cpp" />
     <ClCompile Include="..\Source\GUI\FxSystemTrayView.cpp" />
     <ClCompile Include="..\Source\GUI\FxView.cpp" />
+    <ClCompile Include="..\Source\GUI\FxTileGrid.cpp" />
     <ClCompile Include="..\Source\GUI\FxLiteView.cpp" />
     <ClCompile Include="..\Source\GUI\FxProView.cpp" />
     <ClCompile Include="..\Source\GUI\FxPresetImportDialog.cpp" />
@@ -2799,6 +2800,7 @@ copy $(TargetDir)$(TargetName).pdb ..\..\bin\$(PlatformTarget)\ /y
     <ClInclude Include="..\Source\GUI\FxLiteView.h" />
     <ClInclude Include="..\Source\GUI\FxProView.h" />
     <ClInclude Include="..\Source\GUI\FxView.h" />
+    <ClInclude Include="..\Source\GUI\FxTileGrid.h" />
     <ClInclude Include="..\Source\GUI\FxPresetImportDialog.h" />
     <ClInclude Include="..\Source\GUI\FxPresetExportDialog.h" />
     <ClInclude Include="..\Source\GUI\FxSettingsDialog.h" />

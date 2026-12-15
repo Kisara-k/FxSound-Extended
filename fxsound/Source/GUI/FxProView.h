@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "FxAudioControls.h"
 #include "FxEqualizer.h"
 #include "FxVisualizer.h"
+#include "FxTileGrid.h"
 
 //==============================================================================
 /*
@@ -42,14 +43,15 @@ public:
 
 private:
 	static constexpr int WIDTH = 1040;
-	static constexpr int HEIGHT = 491;
-	static constexpr int PRESET_LIST_X = 40;
-	static constexpr int OUTPUT_LIST_X = 530;
-	static constexpr int LIST_Y = 32;
+	static constexpr int GRID_HEIGHT = FxTileGrid::TILE_HEIGHT * 2 + FxTileGrid::GAP; // Two rows, then it scrolls
+	static constexpr int HEIGHT = 491 + GRID_HEIGHT - 40; // 40: height of the former dropdowns
+	static constexpr int PRESET_GRID_X = 40;
+	static constexpr int PRESET_GRID_WIDTH = 650;
+	static constexpr int OUTPUT_GRID_X = 710;
+	static constexpr int OUTPUT_GRID_WIDTH = 290;
+	static constexpr int GRID_Y = 32;
 	static constexpr int AUDIO_X = 40;
-	static constexpr int AUDIO_Y = 88;
-	static constexpr int LIST_WIDTH = 470;
-	static constexpr int LIST_HEIGHT = 40;
+	static constexpr int AUDIO_Y = GRID_Y + GRID_HEIGHT + 16;
 
 	void resized() override;
 	void paint(Graphics& g) override;
@@ -59,10 +61,15 @@ private:
 	void mouseEnter(const MouseEvent& mouse_event) override;
 	void mouseExit(const MouseEvent& mouse_event) override;
 
+	void updatePresetGrid();
+	void updateOutputGrid();
+
 	FxAudioControls audio_controls_;
 	FxEqualizer equalizer_;
     TooltipWindow tool_tip_;
     FxVisualizer visualizer_;
+    FxTileGrid preset_grid_;
+    FxTileGrid output_grid_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FxProView)
 };

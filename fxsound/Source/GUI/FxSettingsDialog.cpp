@@ -398,57 +398,57 @@ void FxSettingsDialog::SettingsPane::styleTextEditor(TextEditor& editor)
 }
 
 //==============================================================================
-FxSettingsDialog::PresetsSettingsPane::PresetsSettingsPane() : SettingsPane("Presets")
+FxSettingsDialog::PresetsSettingsPane::PresetsSettingsPane() : SettingsPane("Presets"), list_("presetList", this)
 {
 	setFocusContainerType(FocusContainerType::keyboardFocusContainer);
 
-	styleSectionTitle(current_title_);
-	current_value_.setColour(Label::ColourIds::textColourId, Colour(FXCOLOR(DefaultText)).withAlpha(1.0f));
-	current_value_.setJustificationType(Justification::centredLeft);
+	styleSectionTitle(list_title_);
+	styleHint(list_hint_);
 
+	list_.setRowHeight(ROW_HEIGHT);
+	list_.setMultipleSelectionEnabled(true);
+	list_.setClickingTogglesRowSelection(true); // Click rows to pick several, like check boxes
+	list_.setColour(ListBox::backgroundColourId, Colour(FXCOLOR(DefaultFill)).withAlpha(1.0f));
+	list_.setColour(ListBox::outlineColourId, Colour(FXCOLOR(MenuBackground)).withAlpha(1.0f));
+	list_.setOutlineThickness(1);
+	list_.getViewport()->setScrollBarThickness(6);
+	list_.setTitle(TRANS("Presets"));
+
+	for (auto* button : { &hide_button_, &show_button_, &delete_button_ })
+	{
+		styleSecondaryButton(*button);
+	}
+	hide_button_.onClick = [this]() { FxController::getInstance().setPresetsHidden(getSelectedNames(), true); };
+	show_button_.onClick = [this]() { FxController::getInstance().setPresetsHidden(getSelectedNames(), false); };
+	delete_button_.onClick = [this]() { deleteSelected(); };
+
+	styleSectionTitle(current_title_);
 	styleSecondaryButton(overwrite_button_);
 	styleSecondaryButton(undo_button_);
-	styleSecondaryButton(delete_button_);
-
 	overwrite_button_.onClick = []() { FxController::getInstance().savePreset(); };
 	undo_button_.onClick = []() { FxController::getInstance().undoPreset(); };
-	delete_button_.onClick = []() {
-		auto& model = FxModel::getModel();
-		auto name = model.getPreset(model.getSelectedPreset()).name;
-		FxConfirmationMessage::showMessage(TRANS("Delete preset %s?").replace("%s", name), FxConfirmationMessage::Style::YesNo,
-			[](bool yes)
-			{
-				if (yes)
-				{
-					FxController::getInstance().deletePreset();
-				}
-			},
-			TRANS("Delete"), TRANS("Cancel"));
-	};
 
-	styleSectionTitle(save_title_);
-	styleTextEditor(save_editor_);
-	save_editor_.setInputFilter(&save_filter_, false);
-	save_editor_.onTextChange = [this]() { refresh(); };
-	save_editor_.onReturnKey = [this]() { saveNewPreset(); };
+	styleTextEditor(name_editor_);
+	name_editor_.setInputFilter(&name_filter_, false);
+	name_editor_.onTextChange = [this]() { refresh(); };
+	name_editor_.onReturnKey = [this]() {
+		if (save_button_.isEnabled())
+			saveNewPreset();
+		else if (rename_button_.isEnabled())
+			renamePreset();
+	};
 	stylePrimaryButton(save_button_);
 	save_button_.onClick = [this]() { saveNewPreset(); };
-	styleHint(save_error_);
-	save_error_.setColour(Label::ColourIds::textColourId, Colour(FXCOLOR(InvalidTextBorder)).withAlpha(1.0f));
-
-	styleSectionTitle(rename_title_);
-	styleTextEditor(rename_editor_);
-	rename_editor_.setInputFilter(&rename_filter_, false);
-	rename_editor_.onTextChange = [this]() { refresh(); };
-	rename_editor_.onReturnKey = [this]() { renamePreset(); };
 	stylePrimaryButton(rename_button_);
 	rename_button_.onClick = [this]() { renamePreset(); };
-	styleHint(rename_error_);
-	rename_error_.setColour(Label::ColourIds::textColourId, Colour(FXCOLOR(InvalidTextBorder)).withAlpha(1.0f));
+	styleHint(name_error_);
+	name_error_.setColour(Label::ColourIds::textColourId, Colour(FXCOLOR(InvalidTextBorder)).withAlpha(1.0f));
 
 	styleSectionTitle(share_title_);
-	styleSecondaryButton(import_button_);
-	styleSecondaryButton(export_button_);
+	for (auto* button : { &import_button_, &export_button_, &reset_button_ })
+	{
+		styleSecondaryButton(*button);
+	}
 	import_button_.onClick = []() {
 		auto* preset_import_dialog = new FxPresetImportDialog();
 		preset_import_dialog->enterModalState(true, nullptr, true);
@@ -457,11 +457,6 @@ FxSettingsDialog::PresetsSettingsPane::PresetsSettingsPane() : SettingsPane("Pre
 		auto* preset_export_dialog = new FxPresetExportDialog();
 		preset_export_dialog->enterModalState(true, nullptr, true);
 	};
-	download_link_.setURL(URL(L"https://www.fxsound.com/presets"));
-	download_link_.setJustificationType(Justification::topLeft);
-
-	styleSectionTitle(reset_title_);
-	styleSecondaryButton(reset_button_);
 	reset_button_.onClick = []() {
 		FxConfirmationMessage::showMessage(TRANS("Reset presets to factory defaults? This deletes your own presets and undoes changes to the built-in ones."),
 			FxConfirmationMessage::Style::YesNo,
@@ -474,28 +469,17 @@ FxSettingsDialog::PresetsSettingsPane::PresetsSettingsPane() : SettingsPane("Pre
 			},
 			TRANS("Reset"), TRANS("Cancel"));
 	};
+	download_link_.setURL(URL(L"https://www.fxsound.com/presets"));
+	download_link_.setJustificationType(Justification::topLeft);
 
 	styleHint(power_hint_);
 
-	addAndMakeVisible(current_title_);
-	addAndMakeVisible(current_value_);
-	addAndMakeVisible(overwrite_button_);
-	addAndMakeVisible(undo_button_);
-	addAndMakeVisible(delete_button_);
-	addAndMakeVisible(save_title_);
-	addAndMakeVisible(save_editor_);
-	addAndMakeVisible(save_button_);
-	addAndMakeVisible(save_error_);
-	addAndMakeVisible(rename_title_);
-	addAndMakeVisible(rename_editor_);
-	addAndMakeVisible(rename_button_);
-	addAndMakeVisible(rename_error_);
-	addAndMakeVisible(share_title_);
-	addAndMakeVisible(import_button_);
-	addAndMakeVisible(export_button_);
-	addAndMakeVisible(download_link_);
-	addAndMakeVisible(reset_title_);
-	addAndMakeVisible(reset_button_);
+	for (Component* child : std::initializer_list<Component*>{ &list_title_, &list_hint_, &list_, &hide_button_, &show_button_, &delete_button_,
+		&current_title_, &overwrite_button_, &undo_button_, &name_editor_, &save_button_, &rename_button_, &name_error_,
+		&share_title_, &import_button_, &export_button_, &reset_button_, &download_link_ })
+	{
+		addAndMakeVisible(child);
+	}
 	addChildComponent(power_hint_);
 
 	setText();
@@ -514,6 +498,140 @@ void FxSettingsDialog::PresetsSettingsPane::modelChanged(FxModel::Event)
 	refresh();
 }
 
+int FxSettingsDialog::PresetsSettingsPane::getNumRows()
+{
+	return presets_.size();
+}
+
+String FxSettingsDialog::PresetsSettingsPane::getNameForRow(int row)
+{
+	if (row < 0 || row >= presets_.size())
+		return {};
+
+	auto& preset = presets_.getReference(row);
+	auto name = preset.name;
+	if (preset.hidden)
+		name += String(", ") + TRANS("hidden");
+	return name;
+}
+
+void FxSettingsDialog::PresetsSettingsPane::paintListBoxItem(int row, Graphics& g, int width, int height, bool selected)
+{
+	if (row < 0 || row >= presets_.size())
+		return;
+
+	auto& preset = presets_.getReference(row);
+	auto& theme = dynamic_cast<FxTheme&>(LookAndFeel::getDefaultLookAndFeel());
+	auto accent = Colour(FXCOLOR(ImageButton)).withAlpha(1.0f);
+	auto text = Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f);
+	auto dim = Colour(FXCOLOR(DefaultText)).withAlpha(1.0f);
+
+	if (selected)
+	{
+		g.setColour(accent.withAlpha(0.16f));
+		g.fillRect(0, 0, width, height);
+	}
+
+	// Check box
+	auto box = juce::Rectangle<float>(10.0f, (height - 14) / 2.0f, 14.0f, 14.0f);
+	if (selected)
+	{
+		g.setColour(accent);
+		g.fillRoundedRectangle(box, 3.0f);
+		Path tick;
+		tick.startNewSubPath(box.getX() + 3.0f, box.getCentreY());
+		tick.lineTo(box.getX() + 6.0f, box.getBottom() - 3.5f);
+		tick.lineTo(box.getRight() - 3.0f, box.getY() + 3.5f);
+		g.setColour(Colours::white);
+		g.strokePath(tick, PathStrokeType(1.8f));
+	}
+	else
+	{
+		g.setColour(dim.withAlpha(0.7f));
+		g.drawRoundedRectangle(box, 3.0f, 1.2f);
+	}
+
+	// Tags on the right: hidden, modified, own preset
+	StringArray tags;
+	if (preset.hidden)
+		tags.add(TRANS("Hidden"));
+	if (preset.modified)
+		tags.add(TRANS("Modified"));
+	tags.add(preset.type == FxModel::PresetType::UserPreset ? TRANS("Custom") : TRANS("Built-in"));
+	auto tag_text = tags.joinIntoString("  ");
+
+	g.setFont(theme.getSmallFont());
+	g.setColour(dim);
+	g.drawText(tag_text, juce::Rectangle<int>(0, 0, width - 10, height), Justification::centredRight);
+
+	g.setFont(theme.getNormalFont().withHeight(14.0f));
+	g.setColour(preset.hidden ? dim.withAlpha(0.7f) : text);
+	g.drawText(preset.name, juce::Rectangle<int>(34, 0, width - 34 - 150, height), Justification::centredLeft, true);
+}
+
+void FxSettingsDialog::PresetsSettingsPane::selectedRowsChanged(int)
+{
+	refreshListButtons();
+}
+
+StringArray FxSettingsDialog::PresetsSettingsPane::getSelectedNames(bool user_presets_only) const
+{
+	StringArray names;
+	auto rows = list_.getSelectedRows();
+	for (auto i = 0; i < rows.size(); i++)
+	{
+		auto row = rows[i];
+		if (row < 0 || row >= presets_.size())
+			continue;
+		auto& preset = presets_.getReference(row);
+		if (!user_presets_only || preset.type == FxModel::PresetType::UserPreset)
+			names.add(preset.name);
+	}
+	return names;
+}
+
+void FxSettingsDialog::PresetsSettingsPane::deleteSelected()
+{
+	auto names = getSelectedNames(true);
+	if (names.isEmpty())
+		return;
+
+	auto message = names.size() == 1
+		? TRANS("Delete preset %s?").replace("%s", names[0])
+		: TRANS("Delete %d presets? This can't be undone.").replace("%d", String(names.size()));
+	FxConfirmationMessage::showMessage(message, FxConfirmationMessage::Style::YesNo,
+		[names](bool yes)
+		{
+			if (yes)
+			{
+				FxController::getInstance().deletePresets(names);
+			}
+		},
+		TRANS("Delete"), TRANS("Cancel"));
+}
+
+void FxSettingsDialog::PresetsSettingsPane::refreshListButtons()
+{
+	auto any_hidden = false;
+	auto any_shown = false;
+	auto any_user = false;
+	auto rows = list_.getSelectedRows();
+	for (auto i = 0; i < rows.size(); i++)
+	{
+		auto row = rows[i];
+		if (row < 0 || row >= presets_.size())
+			continue;
+		auto& preset = presets_.getReference(row);
+		any_hidden = any_hidden || preset.hidden;
+		any_shown = any_shown || !preset.hidden;
+		any_user = any_user || preset.type == FxModel::PresetType::UserPreset;
+	}
+
+	hide_button_.setEnabled(any_shown);
+	show_button_.setEnabled(any_hidden);
+	delete_button_.setEnabled(any_user);
+}
+
 bool FxSettingsDialog::PresetsSettingsPane::isNewNameUsable(const String& name) const
 {
 	return name.isNotEmpty() && FxModel::getModel().isPresetNameValid(name);
@@ -522,7 +640,24 @@ bool FxSettingsDialog::PresetsSettingsPane::isNewNameUsable(const String& name) 
 void FxSettingsDialog::PresetsSettingsPane::refresh()
 {
 	auto& model = FxModel::getModel();
-	auto& controller = FxController::getInstance();
+
+	// List snapshot, keeping the selection by name across reloads
+	auto selected_names = getSelectedNames();
+	presets_.clearQuick();
+	for (auto i = 0; i < model.getPresetCount(); i++)
+	{
+		presets_.add(model.getPreset(i));
+	}
+	list_.updateContent();
+	SparseSet<int> rows;
+	for (auto i = 0; i < presets_.size(); i++)
+	{
+		if (selected_names.contains(presets_[i].name))
+			rows.addRange({ i, i + 1 });
+	}
+	list_.setSelectedRows(rows, NotificationType::dontSendNotification);
+	list_.repaint();
+	refreshListButtons();
 
 	auto power = model.getPowerState();
 	auto preset = model.getPreset(model.getSelectedPreset());
@@ -534,50 +669,32 @@ void FxSettingsDialog::PresetsSettingsPane::refresh()
 	{
 		details += String(", ") + TRANS("modified");
 	}
-	current_value_.setText(preset.name + "  (" + details + ")", NotificationType::dontSendNotification);
+	current_title_.setText(TRANS("Current preset") + ": " + preset.name + "  (" + details + ")", NotificationType::dontSendNotification);
 
-	// Same conditions as the menu these actions came from
+	// Same conditions as the menu these actions came from; no limit on the number of own presets
 	overwrite_button_.setEnabled(modified && user_preset && power);
 	undo_button_.setEnabled(modified && power);
-	delete_button_.setEnabled(user_preset && power);
 
-	auto limit_reached = model.getUserPresetCount() >= controller.getMaxUserPresets();
-	auto can_save_new = modified && !limit_reached && power;
-	save_editor_.setEnabled(can_save_new);
-	String save_hint;
-	if (!power)
-		save_hint = TRANS("Turn on FxSound to save presets");
-	else if (limit_reached)
-		save_hint = TRANS("Reached the limit on new presets.");
-	else if (!modified)
-		save_hint = TRANS("Adjust the current preset to save it as a new one");
-	else
-		save_hint = TRANS("Enter your preset name");
-	save_editor_.setTextToShowWhenEmpty(save_hint, Colour(FXCOLOR(HintText)).withAlpha(1.0f));
-
-	auto save_name = save_editor_.getText().trim();
-	save_button_.setEnabled(can_save_new && isNewNameUsable(save_name));
-	save_button_.setAlpha(save_button_.isEnabled() ? 1.0f : 0.45f); // The accent fill alone does not read as disabled
-	save_error_.setText(save_name.isNotEmpty() && !model.isPresetNameValid(save_name) ? TRANS("A preset with this name already exists") : String(),
-		NotificationType::dontSendNotification);
-
+	auto can_save_new = modified && power;
 	auto can_rename = !modified && user_preset && power;
-	rename_editor_.setEnabled(can_rename);
-	String rename_hint;
+	name_editor_.setEnabled(can_save_new || can_rename);
+	String hint;
 	if (!power)
-		rename_hint = TRANS("Turn on FxSound to rename presets");
-	else if (!user_preset)
-		rename_hint = TRANS("Built-in presets can't be renamed");
-	else if (modified)
-		rename_hint = TRANS("Save or undo the changes before renaming");
+		hint = TRANS("Turn on FxSound to save or rename presets");
+	else if (can_save_new)
+		hint = TRANS("Name for a new preset");
+	else if (can_rename)
+		hint = TRANS("New name for this preset");
 	else
-		rename_hint = TRANS("Enter new preset name");
-	rename_editor_.setTextToShowWhenEmpty(rename_hint, Colour(FXCOLOR(HintText)).withAlpha(1.0f));
+		hint = TRANS("Adjust the preset to save it as a new one");
+	name_editor_.setTextToShowWhenEmpty(hint, Colour(FXCOLOR(HintText)).withAlpha(1.0f));
 
-	auto rename_name = rename_editor_.getText().trim();
-	rename_button_.setEnabled(can_rename && isNewNameUsable(rename_name));
+	auto name = name_editor_.getText().trim();
+	save_button_.setEnabled(can_save_new && isNewNameUsable(name));
+	rename_button_.setEnabled(can_rename && isNewNameUsable(name));
+	save_button_.setAlpha(save_button_.isEnabled() ? 1.0f : 0.45f); // The accent fill alone does not read as disabled
 	rename_button_.setAlpha(rename_button_.isEnabled() ? 1.0f : 0.45f);
-	rename_error_.setText(rename_name.isNotEmpty() && !model.isPresetNameValid(rename_name) ? TRANS("A preset with this name already exists") : String(),
+	name_error_.setText(name.isNotEmpty() && !model.isPresetNameValid(name) ? TRANS("A preset with this name already exists") : String(),
 		NotificationType::dontSendNotification);
 
 	import_button_.setEnabled(!modified && power);
@@ -596,8 +713,7 @@ void FxSettingsDialog::PresetsSettingsPane::refresh()
 
 	power_hint_.setVisible(!power);
 
-	save_editor_.repaint();
-	rename_editor_.repaint();
+	name_editor_.repaint();
 }
 
 void FxSettingsDialog::PresetsSettingsPane::saveNewPreset()
@@ -607,8 +723,8 @@ void FxSettingsDialog::PresetsSettingsPane::saveNewPreset()
 		return;
 	}
 
-	auto name = save_editor_.getText().trim();
-	save_editor_.clear();
+	auto name = name_editor_.getText().trim();
+	name_editor_.clear();
 	FxController::getInstance().savePreset(name);
 	refresh();
 }
@@ -620,8 +736,8 @@ void FxSettingsDialog::PresetsSettingsPane::renamePreset()
 		return;
 	}
 
-	auto name = rename_editor_.getText().trim();
-	rename_editor_.clear();
+	auto name = name_editor_.getText().trim();
+	name_editor_.clear();
 	FxController::getInstance().renamePreset(name);
 	refresh();
 }
@@ -632,47 +748,39 @@ void FxSettingsDialog::PresetsSettingsPane::resized()
 
 	auto width = getWidth() - X_MARGIN * 2 - 10;
 	auto third = (width - BUTTON_GAP * 2) / 3;
-	auto action_width = 110;
-	auto editor_width = width - action_width - BUTTON_GAP;
 	auto y = CONTENT_Y;
 
+	list_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	y = list_title_.getBottom();
+	list_hint_.setBounds(X_MARGIN, y, width, 18);
+	y = list_hint_.getBottom() + 4;
+	list_.setBounds(X_MARGIN, y, width, ROW_HEIGHT * LIST_ROWS + 2);
+	y = list_.getBottom() + 8;
+	hide_button_.setBounds(X_MARGIN, y, third, BUTTON_HEIGHT);
+	show_button_.setBounds(hide_button_.getRight() + BUTTON_GAP, y, third, BUTTON_HEIGHT);
+	delete_button_.setBounds(show_button_.getRight() + BUTTON_GAP, y, third, BUTTON_HEIGHT);
+	y = delete_button_.getBottom() + SECTION_GAP - 4;
+
 	current_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
-	y = current_title_.getBottom() + 2;
-	current_value_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
-	y = current_value_.getBottom() + 8;
+	y = current_title_.getBottom() + 6;
 	overwrite_button_.setBounds(X_MARGIN, y, third, BUTTON_HEIGHT);
 	undo_button_.setBounds(overwrite_button_.getRight() + BUTTON_GAP, y, third, BUTTON_HEIGHT);
-	delete_button_.setBounds(undo_button_.getRight() + BUTTON_GAP, y, third, BUTTON_HEIGHT);
-	y = delete_button_.getBottom() + SECTION_GAP;
-
-	save_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
-	y = save_title_.getBottom() + 6;
-	save_editor_.setBounds(X_MARGIN, y, editor_width, BUTTON_HEIGHT);
-	save_button_.setBounds(save_editor_.getRight() + BUTTON_GAP, y, action_width, BUTTON_HEIGHT);
-	save_error_.setBounds(X_MARGIN, save_editor_.getBottom() + 2, width, 16);
-	y = save_error_.getBottom() + SECTION_GAP - 12;
-
-	rename_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
-	y = rename_title_.getBottom() + 6;
-	rename_editor_.setBounds(X_MARGIN, y, editor_width, BUTTON_HEIGHT);
-	rename_button_.setBounds(rename_editor_.getRight() + BUTTON_GAP, y, action_width, BUTTON_HEIGHT);
-	rename_error_.setBounds(X_MARGIN, rename_editor_.getBottom() + 2, width, 16);
-	y = rename_error_.getBottom() + SECTION_GAP - 12;
+	y = undo_button_.getBottom() + 8;
+	auto action_width = 100;
+	name_editor_.setBounds(X_MARGIN, y, width - (action_width + BUTTON_GAP) * 2, BUTTON_HEIGHT);
+	save_button_.setBounds(name_editor_.getRight() + BUTTON_GAP, y, action_width, BUTTON_HEIGHT);
+	rename_button_.setBounds(save_button_.getRight() + BUTTON_GAP, y, action_width, BUTTON_HEIGHT);
+	name_error_.setBounds(X_MARGIN, name_editor_.getBottom() + 2, width, 16);
+	y = name_error_.getBottom() + 6;
 
 	share_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
 	y = share_title_.getBottom() + 6;
 	import_button_.setBounds(X_MARGIN, y, third, BUTTON_HEIGHT);
 	export_button_.setBounds(import_button_.getRight() + BUTTON_GAP, y, third, BUTTON_HEIGHT);
-	download_link_.setBounds(X_MARGIN + 5, import_button_.getBottom() + 4, width, 20);
-	y = download_link_.getBottom() + SECTION_GAP - 6;
+	reset_button_.setBounds(export_button_.getRight() + BUTTON_GAP, y, third, BUTTON_HEIGHT);
+	download_link_.setBounds(X_MARGIN + 5, import_button_.getBottom() + 6, width, 20);
 
-	reset_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
-	y = reset_title_.getBottom() + 6;
-	auto reset_width = jmax(third * 2 + BUTTON_GAP, reset_button_.getBestWidthForHeight(BUTTON_HEIGHT) + 20);
-	reset_button_.setBounds(X_MARGIN, y, jmin(reset_width, width), BUTTON_HEIGHT);
-	y = reset_button_.getBottom() + 14;
-
-	power_hint_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	power_hint_.setBounds(X_MARGIN, download_link_.getBottom() + 6, width, 18);
 }
 
 void FxSettingsDialog::PresetsSettingsPane::paint(Graphics& g)
@@ -688,35 +796,33 @@ void FxSettingsDialog::PresetsSettingsPane::setText()
 {
 	auto& theme = dynamic_cast<FxTheme&>(LookAndFeel::getDefaultLookAndFeel());
 
-	for (auto* label : { &current_title_, &save_title_, &rename_title_, &share_title_, &reset_title_ })
+	for (auto* label : { &list_title_, &current_title_, &share_title_ })
 	{
 		label->setFont(theme.getNormalFont());
 	}
-	for (auto* label : { &current_value_, &power_hint_, &save_error_, &rename_error_ })
+	for (auto* label : { &list_hint_, &power_hint_, &name_error_ })
 	{
 		label->setFont(theme.getSmallFont());
 	}
 
-	current_title_.setText(TRANS("Current preset"), NotificationType::dontSendNotification);
-	overwrite_button_.setButtonText(TRANS("Save changes"));
-	undo_button_.setButtonText(TRANS("Undo changes"));
+	list_title_.setText(TRANS("All presets"), NotificationType::dontSendNotification);
+	list_hint_.setText(TRANS("Click to select several. Hidden presets stay out of the main window and tray menu."), NotificationType::dontSendNotification);
+	hide_button_.setButtonText(TRANS("Hide"));
+	show_button_.setButtonText(TRANS("Show"));
 	delete_button_.setButtonText(TRANS("Delete"));
 
-	save_title_.setText(TRANS("Save New Preset"), NotificationType::dontSendNotification);
-	save_button_.setButtonText(TRANS("Save"));
-
-	rename_title_.setText(TRANS("Rename Preset"), NotificationType::dontSendNotification);
+	overwrite_button_.setButtonText(TRANS("Save changes"));
+	undo_button_.setButtonText(TRANS("Undo changes"));
+	save_button_.setButtonText(TRANS("Save as new"));
 	rename_button_.setButtonText(TRANS("Rename"));
 
-	share_title_.setText(TRANS("Import and export"), NotificationType::dontSendNotification);
+	share_title_.setText(TRANS("Files"), NotificationType::dontSendNotification);
 	import_button_.setButtonText(TRANS("Import Presets"));
 	export_button_.setButtonText(TRANS("Export Presets"));
+	reset_button_.setButtonText(TRANS("Factory reset"));
 	download_link_.setButtonText(TRANS("Download Bonus Presets"));
 
-	reset_title_.setText(TRANS("Factory presets"), NotificationType::dontSendNotification);
-	reset_button_.setButtonText(TRANS("Reset presets to factory defaults"));
-
-	power_hint_.setText(TRANS("Turn on FxSound to manage presets."), NotificationType::dontSendNotification);
+	power_hint_.setText(TRANS("Turn on FxSound to change presets."), NotificationType::dontSendNotification);
 }
 
 //==============================================================================

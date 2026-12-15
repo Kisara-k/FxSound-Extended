@@ -99,8 +99,9 @@ void FxView::lookAndFeelChanged()
 
 void FxView::comboBoxChanged(ComboBox* combobox)
 {
-	auto index = combobox->getSelectedItemIndex();
-	if (index >= 0 && index < combobox->getNumItems())
+	// Item ids are model index + 1; hidden presets leave gaps, so the item index is not the model index
+	auto index = combobox->getSelectedId() - 1;
+	if (index >= 0)
 	{
 		if (combobox == &preset_list_)
 		{
@@ -177,6 +178,10 @@ void FxView::modelChanged(FxModel::Event model_event)
 		for (auto i=0; i<count; i++)
 		{
 			auto preset = FxModel::getModel().getPreset(i);
+			if (!FxModel::getModel().isPresetListed(i))
+			{
+				continue;
+			}
 			if (preset_type != preset.type)
 			{
 				preset_list_.addSeparator();

@@ -99,7 +99,10 @@ public:
 	void savePreset(const String& preset_name=L"");
 	void renamePreset(const String& new_name);
 	void deletePreset();
+	void deletePresets(const StringArray& preset_names); // Own presets only; others are skipped
 	void undoPreset();
+	void undoPreset(int preset_index); // Any preset; a non-selected one only drops its auto-save
+	void setPresetsHidden(const StringArray& preset_names, bool hidden);
 	void resetPresets();
     void exportPresets(const Array< FxModel::Preset>& presets, std::function<void (bool)> onComplete);
     bool importPresets(const Array<File>& preset_files, StringArray& imported_presets, StringArray& skipped_presets);
@@ -163,7 +166,6 @@ public:
 
     String getLanguage() const;
     void setLanguage(String language_code);
-	int getMaxUserPresets() const;
 
 	bool getAutoUpdates();
 	void setAutoUpdates(bool enable);
@@ -263,6 +265,10 @@ private:
     String getAutoSavePresetPath(const String& preset_name) const;
 	void autoSavePreset(int preset_index);
 	void deleteAutoSavedPreset(const String& preset_name);
+	void deletePresetFile(const String& path);
+	void saveHiddenPresets();
+	int nextListedPreset(int step) const;
+	bool loadPresetAfterReload(const String& preset_name, bool notify);
 
 	void registerHotkeys();
 	void unregisterHotkeys();
@@ -322,7 +328,7 @@ private:
 
 	bool minimize_tip_;
 	bool survey_tip_;
-	int max_user_presets_;
+	StringArray hidden_presets_;
 
 	DWORD session_id_;
 

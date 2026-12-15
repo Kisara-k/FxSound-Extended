@@ -182,6 +182,8 @@
           <FILE id="mGa2kJ" name="FxProView.cpp" compile="1" resource="0" file="Source/GUI/FxProView.cpp"/>
           <FILE id="IElYx2" name="FxProView.h" compile="0" resource="0" file="Source/GUI/FxProView.h"/>
           <FILE id="zOgvhq" name="FxView.h" compile="0" resource="0" file="Source/GUI/FxView.h"/>
+          <FILE id="fxTg01" name="FxTileGrid.cpp" compile="1" resource="0" file="Source/GUI/FxTileGrid.cpp"/>
+          <FILE id="fxTg02" name="FxTileGrid.h" compile="0" resource="0" file="Source/GUI/FxTileGrid.h"/>
         </GROUP>
         <GROUP id="{1A4CB6D4-AC3C-F275-3031-1CBADB1439D6}" name="Dialogs">
           <FILE id="GLoltX" name="FxPresetImportDialog.cpp" compile="1" resource="0"

@@ -54,6 +54,16 @@ preference), Appearance (theme, accent colour, always on top), General, About (v
 updates, donate). The dialog rebuilds its content asynchronously on a theme, accent or language
 change, so every control picks up the new colours.
 
+## Preset and device tiles (fork)
+`FxTileGrid` (own file) is a scrollable, wrapping grid of selectable text tiles with an optional
+per-tile undo icon; `FxProView` uses one for presets and one for output devices in place of the two
+combo boxes (the Lite view keeps its combo boxes). `FxModel::Preset` carries a `hidden` flag that
+`FxController` sets from the setting `hidden_presets` (preset names, newline separated) whenever the
+preset list loads, and keeps in step on rename, delete and reset. Every preset enumeration meant
+for quick selection (tiles, Lite combo, tray menu, next/previous shortcuts) skips hidden presets
+except the selected one. `FxController::undoPreset(index)` undoes any preset: for a non-selected one
+it only deletes its auto-save and clears its flag. The user-preset limit is removed.
+
 ## Cross-cutting concerns
 Real-time safety in `dsp/` and `audiopassthru/` (SPEC N1). No logging framework; diagnostics through
 `fxdiag`. The app runs per user and needs no elevation.

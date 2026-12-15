@@ -196,12 +196,8 @@ FxController::FxController() : message_window_(L"FxSoundHotkeys", (WNDPROC)event
 	hide_help_tooltips_ = settings_.getBool("hide_help_tooltips");
 	hide_notifications_ = settings_.getBool("hide_notifications");
 	auto_updates_ = settings_.getBool("automatic_updates", true);
-	max_user_presets_ = settings_.getInt("max_user_presets");
-	if (max_user_presets_ < 10 || max_user_presets_ > 120)
-	{
-		settings_.setInt("max_user_presets", 120);
-		max_user_presets_ = 120;
-	}
+	hidden_presets_ = StringArray::fromLines(settings_.getString("hidden_presets"));
+	hidden_presets_.removeEmptyStrings();
 
 	SetWindowLongPtr(message_window_.getHandle(), GWLP_USERDATA, (LONG_PTR)this);
 
@@ -415,7 +411,7 @@ void FxController::applyConfig(const String& commandline)
 			auto arg_val = arg_list.getValueForOption("--save_preset").unquoted();
 			if (auto preset_name = sanitizePresetName(arg_val); preset_name.isNotEmpty())
 			{
-				if (model.isPresetModified() && model.getUserPresetCount() < getMaxUserPresets())
+				if (model.isPresetModified())
 				{
 					savePreset(preset_name);
 				}
@@ -894,11 +890,12 @@ void FxController::initPresets()
 		}
 	}
 
-	// Mark presets that have an auto-saved version as modified
+	// Mark presets that have an auto-saved version as modified, and the ones the user hid
 	for (auto& preset : presets)
 	{
 		if (File(getAutoSavePresetPath(preset.name)).existsAsFile())
 			preset.modified = true;
+		preset.hidden = hidden_presets_.contains(preset.name);
 	}
 
 	FxModel::getModel().initPresets(presets);
@@ -1264,15 +1261,9 @@ void FxController::savePreset(const String& preset_name)
 
 		initPresets();
 
-		setPreset(preset_name);
+		loadPresetAfterReload(preset_name, true);
 
 		model.pushMessage(FormatString(TRANS("New preset %s is saved."), preset_name));
-
-		if (model.getUserPresetCount() == FxController::getInstance().getMaxUserPresets())
-		{
-			Thread::sleep(2000);
-			model.pushMessage(TRANS("Reached the limit on new presets."));
-		}
 	}
 }
 
@@ -1301,9 +1292,16 @@ void FxController::renamePreset(const String& new_name)
 								   FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT, FALSE, 0, L"" };
 		SHFileOperation(&file_op);
 
+		if (hidden_presets_.contains(preset.name))
+		{
+			hidden_presets_.removeString(preset.name);
+			hidden_presets_.add(new_name);
+			saveHiddenPresets();
+		}
+
 		initPresets();
 
-		setPreset(new_name);
+		loadPresetAfterReload(new_name, true);
 
 		deleteAutoSavedPreset(preset.name);
 		model.setPresetModified(FxModel::getModel().getSelectedPreset(), false);
@@ -1313,40 +1311,151 @@ void FxController::renamePreset(const String& new_name)
 void FxController::deletePreset()
 {
 	auto& model = FxModel::getModel();
+	deletePresets({ model.getPreset(model.getSelectedPreset()).name });
+}
 
-	auto preset_index = model.getSelectedPreset();
-	auto preset = model.getPreset(preset_index);
+void FxController::deletePresetFile(const String& file_path)
+{
+	wchar_t path[MAX_PATH] = {};
 
-	if (preset.type == FxModel::PresetType::UserPreset)
+	wcscpy_s(path, file_path.toWideCharPointer());
+	if (file_path.length() + 1 < MAX_PATH)
 	{
-		deleteAutoSavedPreset(preset.name);
+		path[file_path.length() + 1] = L'\0';
+	}
 
-		wchar_t path[MAX_PATH] = {};
+	SHFILEOPSTRUCT file_op = { NULL, FO_DELETE, path, L"",
+							   FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT, FALSE, 0, L"" };
+	SHFileOperation(&file_op);
+}
 
-		wcscpy_s(path, preset.path.toWideCharPointer());
-		if (preset.path.length() + 1 < MAX_PATH)
+void FxController::deletePresets(const StringArray& preset_names)
+{
+	auto& model = FxModel::getModel();
+
+	auto selected_name = model.getPreset(model.getSelectedPreset()).name;
+	auto selected_deleted = false;
+	StringArray deleted;
+
+	for (auto i = 0; i < model.getPresetCount(); i++)
+	{
+		auto preset = model.getPreset(i);
+		if (preset.type != FxModel::PresetType::UserPreset || !preset_names.contains(preset.name))
+			continue;
+
+		if (preset.name == selected_name)
 		{
-			path[preset.path.length() + 1] = L'\0';
-		}
-
-		SHFILEOPSTRUCT file_op = { NULL, FO_DELETE, path, L"",
-								   FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT, FALSE, 0, L"" };
-		SHFileOperation(&file_op);
-
-		initPresets();
-
-		auto device_config = DeviceConfig::getDeviceConfig(settings_, getOutputName());
-		if (device_config.preset.isNotEmpty())
-		{
-			setPreset(device_config.preset, false);
+			selected_deleted = true;
+			deleteAutoSavedPreset(preset.name);
 		}
 		else
 		{
-			setPreset(0);
+			File(getAutoSavePresetPath(preset.name)).deleteFile();
 		}
 
-		FxModel::getModel().pushMessage(FormatString(TRANS("Preset %s is deleted."), preset.name));
+		deletePresetFile(preset.path);
+		hidden_presets_.removeString(preset.name);
+		deleted.add(preset.name);
 	}
+
+	if (deleted.isEmpty())
+		return;
+
+	saveHiddenPresets();
+
+	if (!selected_deleted && model.isPresetModified())
+	{
+		// Indices shift when the list reloads: keep the selected preset's unsaved state on disk
+		autoSavePreset(model.getSelectedPreset());
+	}
+
+	initPresets();
+
+	if (selected_deleted)
+	{
+		auto device_config = DeviceConfig::getDeviceConfig(settings_, getOutputName());
+		if (device_config.preset.isEmpty() || !loadPresetAfterReload(device_config.preset, false))
+		{
+			loadPresetAfterReload(model.getPreset(0).name, false);
+		}
+	}
+	else
+	{
+		// The engine already holds the selected preset; only its position in the list changed
+		for (auto i = 0; i < model.getPresetCount(); i++)
+		{
+			if (model.getPreset(i).name == selected_name)
+			{
+				model.selectPreset(i, true);
+				break;
+			}
+		}
+	}
+
+	if (deleted.size() == 1)
+		model.pushMessage(FormatString(TRANS("Preset %s is deleted."), deleted[0]));
+	else
+		model.pushMessage(TRANS("%d presets are deleted.").replace("%d", String(deleted.size())));
+}
+
+void FxController::setPresetsHidden(const StringArray& preset_names, bool hidden)
+{
+	auto& model = FxModel::getModel();
+
+	for (auto i = 0; i < model.getPresetCount(); i++)
+	{
+		auto name = model.getPreset(i).name;
+		if (!preset_names.contains(name))
+			continue;
+
+		model.setPresetHidden(i, hidden);
+		if (hidden)
+			hidden_presets_.addIfNotAlreadyThere(name);
+		else
+			hidden_presets_.removeString(name);
+	}
+
+	saveHiddenPresets();
+	model.notifyPresetListChanged();
+}
+
+void FxController::saveHiddenPresets()
+{
+	hidden_presets_.removeEmptyStrings();
+	settings_.setString("hidden_presets", hidden_presets_.joinIntoString("\n"));
+}
+
+bool FxController::loadPresetAfterReload(const String& preset_name, bool notify)
+{
+	// After initPresets the selected index may name a different preset. Select the target first so
+	// setPreset does not auto-save the engine's state under that other preset's name.
+	auto& model = FxModel::getModel();
+	for (auto i = 0; i < model.getPresetCount(); i++)
+	{
+		if (model.getPreset(i).name == preset_name)
+		{
+			model.selectPreset(i, false);
+			return setPreset(i, notify);
+		}
+	}
+
+	return false;
+}
+
+int FxController::nextListedPreset(int step) const
+{
+	auto& model = FxModel::getModel();
+	auto count = model.getPresetCount();
+	auto index = model.getSelectedPreset();
+
+	for (auto n = 0; n < count; n++)
+	{
+		index = (index + step + count) % count;
+		if (model.isPresetListed(index))
+			return index;
+	}
+
+	return model.getSelectedPreset();
 }
 
 void FxController::undoPreset()
@@ -1364,6 +1473,25 @@ void FxController::undoPreset()
 	deleteAutoSavedPreset(preset.name);
 
 	setPreset(preset_index);
+}
+
+void FxController::undoPreset(int preset_index)
+{
+	auto& model = FxModel::getModel();
+
+	if (preset_index < 0 || preset_index == model.getSelectedPreset())
+	{
+		undoPreset();
+		return;
+	}
+
+	if (!model.isPresetModified(preset_index))
+		return;
+
+	// Not loaded in the engine: dropping the auto-save is the whole undo
+	File(getAutoSavePresetPath(model.getPreset(preset_index).name)).deleteFile();
+	model.setPresetModified(preset_index, false);
+	model.notifyPresetListChanged();
 }
 
 void FxController::resetPresets()
@@ -1400,6 +1528,14 @@ void FxController::resetPresets()
 			SHFileOperation(&file_op);
 		}
 	}
+
+	for (auto i = 0; i < count; i++)
+	{
+		auto preset = model.getPreset(i);
+		if (preset.type == FxModel::PresetType::UserPreset)
+			hidden_presets_.removeString(preset.name);
+	}
+	saveHiddenPresets();
 
 	initPresets();
 
@@ -2122,37 +2258,17 @@ LRESULT CALLBACK FxController::eventCallback(HWND hwnd, const UINT message, cons
 		}
 		if (w_param == CMD_NEXT_PRESET && FxModel::getModel().getPowerState())
 		{
-			auto preset_index = FxModel::getModel().getSelectedPreset();
-			auto preset_count = FxModel::getModel().getPresetCount();
-			if (preset_count > 1)
+			auto preset_index = controller->nextListedPreset(1);
+			if (preset_index != FxModel::getModel().getSelectedPreset())
 			{
-				if (preset_index < preset_count - 1)
-				{
-					preset_index++;
-				}
-				else
-				{
-					preset_index = 0;
-				}
-
 				controller->setPreset(preset_index);
 			}
 		}
 		if (w_param == CMD_PREVIOUS_PRESET && FxModel::getModel().getPowerState())
 		{
-			auto preset_index = FxModel::getModel().getSelectedPreset();
-			auto preset_count = FxModel::getModel().getPresetCount();
-			if (preset_count > 1)
+			auto preset_index = controller->nextListedPreset(-1);
+			if (preset_index != FxModel::getModel().getSelectedPreset())
 			{
-				if (preset_index != 0)
-				{
-					preset_index--;
-				}
-				else
-				{
-					preset_index = preset_count - 1;
-				}
-
 				controller->setPreset(preset_index);
 			}
 		}
@@ -2589,11 +2705,6 @@ void FxController::setLanguage(String language_code)
 			window->sendLookAndFeelChange();
 		}
 	}
-}
-
-int FxController::getMaxUserPresets() const
-{
-	return max_user_presets_;
 }
 
 bool FxController::getAutoUpdates()

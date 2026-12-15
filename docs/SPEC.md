@@ -37,6 +37,11 @@ S1 to S3. Independent check: the checks of the area changed, plus AC1 and AC3.
 The owner opens one settings window from a gear icon in the title bar and finds every app and
 preset action there, including theme, accent colour and donation. Independent check: AC7 to AC10.
 
+### S6 (P2): Presets at a glance
+The owner sees every preset they use and every output device in the main window without opening a
+dropdown, keeps unsaved changes on several presets and undoes any of them in place, keeps any number
+of own presets, and hides the ones they never use. Independent check: AC11 to AC14.
+
 ## Functional requirements
 | Id | Priority | Requirement | Scenario |
 |---|---|---|---|
@@ -49,6 +54,10 @@ preset action there, including theme, accent colour and donation. Independent ch
 | R7 | P2 | Every action of the former menu (save new, overwrite, undo, rename, delete, export, import and download presets; check for updates; theme; always on top; donate) must be available in the settings window, enabled under the same conditions as before. | S5 |
 | R8 | P2 | Donate and Check for updates must be in the settings window's About page. | S5 |
 | R9 | P2 | The user must be able to choose an accent colour (theme default, a set of presets, or a custom colour) that applies to controls, icons and the visualizer in both themes and persists across restarts. | S5 |
+| R10 | P2 | The title bar must be compact: lower than before, smaller and subdued logo (darker in the dark theme, lighter in the light theme), smaller icons, and no line under it. | S6 |
+| R11 | P2 | The Pro view must show presets and output devices as always-visible selectable tile grids instead of dropdowns; every preset with unsaved changes shows its own undo control, which works whether or not that preset is selected. | S6 |
+| R12 | P2 | There must be no limit on the number of the user's own presets. | S6 |
+| R13 | P2 | The settings Presets page must list all presets with multiple selection; selected presets can be hidden and shown again, and selected own presets deleted. Hidden presets are left out of the main window, the tray menu and the next/previous preset shortcuts (the selected preset always stays listed), and stay hidden after a restart and a rename. | S6 |
 
 ## Non-functional requirements
 | Id | Requirement | Measure |
@@ -95,6 +104,16 @@ preset action there, including theme, accent colour and donation. Independent ch
 - [x] AC10 (R9): Choosing a non-default accent in Appearance recolours buttons, sliders, icons and the
   visualizer immediately in both themes, and the choice is still applied after restarting.
   Check: screenshots before and after, then restart.
+- [ ] AC11 (R10): The main window title bar is at most 42 px high with a smaller, dimmed logo, smaller
+  icons and no separator line, in both themes. Check: screenshots in both themes.
+- [ ] AC12 (R11): In the Pro view, clicking a preset or device tile selects it; with two presets
+  modified, both show an undo control and undoing the non-selected one clears only its changes.
+  Check: run the app and screenshot.
+- [ ] AC13 (R12): Saving a new preset is never refused for reaching a count. Check: code search finds
+  no preset-count limit, and Save new is enabled with a modified preset.
+- [ ] AC14 (R13): Hiding two presets from the settings list removes them from the main window tiles
+  and the tray menu; showing them restores them; the hidden set survives a restart.
+  Check: run the app, screenshots, restart.
 
 ## Open questions
 - None.

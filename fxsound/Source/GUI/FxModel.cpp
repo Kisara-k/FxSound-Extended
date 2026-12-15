@@ -139,6 +139,27 @@ void FxModel::setPresetModified(int preset_index, bool preset_modified)
 	}
 }
 
+void FxModel::setPresetHidden(int preset_index, bool hidden)
+{
+	if (preset_index >= 0 && preset_index < presets_.size())
+	{
+		presets_.getReference(preset_index).hidden = hidden;
+	}
+}
+
+bool FxModel::isPresetListed(int preset_index) const
+{
+	if (preset_index < 0 || preset_index >= presets_.size())
+		return false;
+
+	return !presets_[preset_index].hidden || preset_index == selected_preset_;
+}
+
+void FxModel::notifyPresetListChanged()
+{
+	notifyListeners(Event::PresetListUpdated);
+}
+
 bool FxModel::isPresetNameValid(const String& preset_name)
 {
     for (auto preset : presets_)
