@@ -53,7 +53,7 @@ public:
 private:
     static constexpr int BUTTON_WIDTH = 18;
 
-    // Title bar toggle for device presets: headphones, in the accent colour when on
+    // Title bar toggle for device presets: chain link (broken when off), in the accent colour when on
     class DevicePresetButton : public Button
     {
     public:

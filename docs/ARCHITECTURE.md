@@ -76,7 +76,7 @@ every successful `setPreset` records the selected preset for the current output
 (`rememberDevicePreset`), except while a device preset is being applied; a device with no preset, or
 a deleted one, takes the current preset. Renames carry over. The settings list hears of changes
 through `DeviceConfig::onDeviceConfigsUpdate`, posted asynchronously so a settings row is never
-rebuilt inside its own callback. The title bar toggle is `FxMainWindow::DevicePresetButton`.
+rebuilt inside its own callback. The title bar toggle is `FxMainWindow::DevicePresetButton` (a chain link, broken when off).
 `FxWindow::setContentOverlap` lets a window's content start inside the empty lower edge of the title
 bar; the main window uses 4 px so the panel sits close under the title bar buttons.
 

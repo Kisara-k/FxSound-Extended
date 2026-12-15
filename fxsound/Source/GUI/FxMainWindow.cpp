@@ -108,22 +108,32 @@ void FxMainWindow::DevicePresetButton::paintButton(Graphics& g, bool highlighted
 	if (on && (highlighted || down))
 		colour = colour.brighter(0.25f);
 
-	// Headphones: a headband arc over two ear cups, filling the button like the power icon
-	auto area = getLocalBounds().toFloat().reduced(1.0f);
-	auto stroke = 1.7f;
-	auto radius = area.getWidth() / 2.0f - stroke / 2.0f;
-	auto centre_y = area.getY() + radius + stroke / 2.0f;
+	// Chain link: two links joined when on, pulled apart with break marks when off. Drawn along
+	// the diagonal, sized to fill the button like the power icon.
+	auto centre = getLocalBounds().toFloat().getCentre();
+	auto to_button = AffineTransform::rotation(-MathConstants<float>::pi / 4.0f).translated(centre);
+	constexpr float link_length = 8.6f;
+	constexpr float link_height = 6.0f;
+	auto offset = on ? 2.8f : 5.5f; // Off: a 2 px gap, ends kept inside the button
+	auto stroke = PathStrokeType(1.7f, PathStrokeType::curved, PathStrokeType::rounded);
 
-	Path band;
-	band.addCentredArc(area.getCentreX(), centre_y, radius, radius, 0.0f, -MathConstants<float>::halfPi, MathConstants<float>::halfPi, true);
+	Path links;
+	links.addRoundedRectangle(-offset - link_length / 2.0f, -link_height / 2.0f, link_length, link_height, link_height / 2.0f);
+	links.addRoundedRectangle(offset - link_length / 2.0f, -link_height / 2.0f, link_length, link_height, link_height / 2.0f);
+	links.applyTransform(to_button);
 	g.setColour(colour);
-	g.strokePath(band, PathStrokeType(stroke, PathStrokeType::curved, PathStrokeType::rounded));
+	g.strokePath(links, stroke);
 
-	auto cup_width = area.getWidth() * 0.28f;
-	auto cup_top = centre_y + 0.5f;
-	auto cup_height = area.getBottom() - cup_top;
-	g.fillRoundedRectangle(area.getX(), cup_top, cup_width, cup_height, 2.0f);
-	g.fillRoundedRectangle(area.getRight() - cup_width, cup_top, cup_width, cup_height, 2.0f);
+	if (!on)
+	{
+		Path marks;
+		marks.startNewSubPath(0.0f, -4.6f);
+		marks.lineTo(0.0f, -6.8f);
+		marks.startNewSubPath(0.0f, 4.6f);
+		marks.lineTo(0.0f, 6.8f);
+		marks.applyTransform(to_button);
+		g.strokePath(marks, PathStrokeType(1.4f, PathStrokeType::curved, PathStrokeType::rounded));
+	}
 
 	if (hasKeyboardFocus(false))
 	{
