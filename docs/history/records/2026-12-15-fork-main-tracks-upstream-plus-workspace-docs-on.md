@@ -6,6 +6,7 @@ kind: decision
 summary: Keep history unrewritten so PRs to fxsound2/fxsound-app stay possible; fork-only files are limited to workspace docs and tooling.
 tags: [fork, git]
 decided-by: owner
+owner-words: "Then it is fine as is. Analyze the repository, creating any documentation or template as needed. Initialize this project with the Extend the template, make the necessary documentation and commit" (2026-12-15)
 ---
 
 # Fork main tracks upstream plus workspace docs only

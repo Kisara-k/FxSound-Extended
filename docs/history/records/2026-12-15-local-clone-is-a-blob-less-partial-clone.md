@@ -5,7 +5,7 @@ date: 2026-12-15
 kind: decision
 summary: Committed installers and PDBs made .git 4.2 GB; a --filter=blob:none clone keeps full history at 271 MB without rewriting it.
 tags: [git, storage]
-decided-by: owner
+decided-by: agent
 ---
 
 # Local clone is a blob-less partial clone
@@ -16,9 +16,11 @@ The full clone's `.git` was 4.17 GiB: about 1.8 GiB of `release/fxsound_setup.ex
 delta, so each version costs nearly its full size.
 
 ## Decision
-The owner asked for "the most appropriate" local layout (2026-12-15); the folder was replaced by
-`git clone --filter=blob:none`. Old blobs are fetched on demand. The `upstream` remote uses the same
+After the agent compared a shallow clone with a partial clone, the owner asked to "Update the current fx
+sound folder to the most appropriate one." (2026-12-15); choosing a `git clone --filter=blob:none`
+replacement was the agent's. Old blobs are fetched on demand. The `upstream` remote uses the same
 filter (`remote.upstream.promisor`, `remote.upstream.partialclonefilter`).
+Correction (2026-12-15): first recorded as the owner's decision; the owner's words did not make this choice, so it is the agent's.
 
 ## Alternatives considered
 - Shallow clone (`--depth 1`): rejected, breaks `log`, `blame` and merges with upstream.
