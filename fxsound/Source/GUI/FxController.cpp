@@ -785,6 +785,19 @@ void FxController::init(FxMainWindow* main_window, FxSystemTrayView* system_tray
 			}
 		}
 
+		auto accent = settings_.getString("accent_colour");
+		if (accent.length() == 6 && accent.containsOnly("0123456789abcdefABCDEF"))
+		{
+			FxTheme::setAccentColour(Colour(0xff000000 | static_cast<uint32>(accent.getHexValue32())));
+			main_window_->sendLookAndFeelChange();
+
+			auto* theme = dynamic_cast<FxTheme*>(&LookAndFeel::getDefaultLookAndFeel());
+			if (theme != nullptr)
+			{
+				theme->loadFont(language_);
+			}
+		}
+
 		survey_tip_ = !settings_.getBool("survey_displayed");
 
 		if (!settings_.getBool("run_minimized"))
@@ -2847,6 +2860,32 @@ void FxController::setThemeMode(FxThemeMode mode)
 	auto power = FxModel::getModel().getPowerState();
 	main_window_->setIcon(power, audio_process_on_);
 	system_tray_view_->setStatus(power, audio_process_on_);
+}
+
+Colour FxController::getAccentColour()
+{
+	return FxTheme::getAccentColour();
+}
+
+void FxController::setAccentColour(Colour accent)
+{
+	if (accent.isTransparent())
+	{
+		accent = Colours::transparentBlack;
+	}
+	else
+	{
+		accent = accent.withAlpha(1.0f);
+	}
+	if (accent == getAccentColour())
+	{
+		return;
+	}
+
+	FxTheme::setAccentColour(accent);
+	settings_.setString("accent_colour", accent.isTransparent() ? String() : accent.toDisplayString(false));
+	setLanguage(getLanguage()); // Reloads the language font and repaints every FxWindow, as for a theme change
+	main_window_->sendLookAndFeelChange();
 }
 
 bool FxController::isAlwaysOnTop()

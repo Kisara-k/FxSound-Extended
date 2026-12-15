@@ -263,11 +263,7 @@ void FxSystemTrayView::showContextMenu()
     };
 
     auto settingsClicked = []() {
-        auto* settings_dialog = new FxSettingsDialog();
-        settings_dialog->enterModalState(true, ModalCallbackFunction::create([](int)
-            {
-                FxController::getInstance().refreshOutputList();
-            }), true);
+        FxSettingsDialog::show();
     };
 
     auto darkModeClicked = []() {

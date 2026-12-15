@@ -61,6 +61,27 @@ const int FxTheme::theme_image_sizes_[FxThemeMode::NumModes][FxImage::NumImages]
 	BinaryData::Slider_Thumb_blue_svgSize, BinaryData::Slider_Thumb_bw_svgSize } };
 
 FxThemeMode FxTheme::theme_mode_ = FxThemeMode::Dark;
+Colour FxTheme::accent_colour_ = Colours::transparentBlack;
+std::array<std::string, FxImage::NumImages> FxTheme::accent_images_;
+
+namespace
+{
+	// SVG colours count as accent colours when their hue is this close to the theme's base accent
+	// (fraction of the colour wheel, about 32 degrees) and they are saturated enough not to be greys.
+	constexpr float ACCENT_HUE_WINDOW = 0.09f;
+	constexpr float ACCENT_MIN_SATURATION = 0.3f;
+
+	float hueDistance(float a, float b)
+	{
+		auto d = std::abs(a - b);
+		return jmin(d, 1.0f - d);
+	}
+
+	bool isHexDigit(char c)
+	{
+		return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+	}
+}
 
 //==============================================================================
 FxTheme::FxTheme() : LookAndFeel_V4()
@@ -496,23 +517,142 @@ void FxTheme::setThemeMode(FxThemeMode theme_mode)
 	auto& theme = dynamic_cast<FxTheme&>(LookAndFeel::getDefaultLookAndFeel());
 
 	theme_mode_ = theme_mode;
+	rebuildAccentImages();
 
 	theme.init();
 }
 
 uint32 FxTheme::getColor(FxColor color)
 {
-	return theme_colors_[theme_mode_][color];
+	auto rgb = theme_colors_[theme_mode_][color];
+	if (!accent_colour_.isTransparent() && isAccentColor(color))
+	{
+		return applyAccent(rgb, accent_colour_, false);
+	}
+	return rgb;
 }
 
 const char* FxTheme::getImage(FxImage image)
 {
+	if (!accent_images_[image].empty())
+	{
+		return accent_images_[image].c_str();
+	}
 	return theme_images_[theme_mode_][image];
 }
 
 const int FxTheme::getImageSize(FxImage image)
 {
+	if (!accent_images_[image].empty())
+	{
+		return static_cast<int>(accent_images_[image].size());
+	}
 	return theme_image_sizes_[theme_mode_][image];
+}
+
+Colour FxTheme::getAccentColour()
+{
+	return accent_colour_;
+}
+
+void FxTheme::setAccentColour(Colour accent)
+{
+	auto& theme = dynamic_cast<FxTheme&>(LookAndFeel::getDefaultLookAndFeel());
+
+	accent_colour_ = accent.isTransparent() ? Colours::transparentBlack : accent.withAlpha(1.0f);
+	rebuildAccentImages();
+
+	theme.init();
+}
+
+Colour FxTheme::previewAccent(Colour accent)
+{
+	auto base = theme_colors_[theme_mode_][FxColor::ImageButton];
+	if (accent.isTransparent())
+	{
+		return Colour(0xff000000 | base);
+	}
+	return Colour(0xff000000 | applyAccent(base, accent.withAlpha(1.0f), false));
+}
+
+bool FxTheme::isAccentColor(FxColor color)
+{
+	switch (color)
+	{
+	case FxColor::TextButtonBackground:
+	case FxColor::ImageButton:
+	case FxColor::SliderTrack:
+	case FxColor::SliderHighlight:
+	case FxColor::GraphHigh:
+	case FxColor::GraphLow:
+	case FxColor::EqStart:
+	case FxColor::EqEnd:
+	case FxColor::SelectedRowOutline:
+		return true;
+	default:
+		return false;
+	}
+}
+
+uint32 FxTheme::applyAccent(uint32 rgb, Colour accent, bool match_hue_only)
+{
+	auto base = Colour(0xff000000 | theme_colors_[theme_mode_][FxColor::ImageButton]);
+	auto colour = Colour(0xff000000 | rgb);
+
+	if (match_hue_only &&
+		(colour.getSaturation() < ACCENT_MIN_SATURATION || hueDistance(colour.getHue(), base.getHue()) > ACCENT_HUE_WINDOW))
+	{
+		return rgb;
+	}
+
+	auto hue = colour.getHue() + (accent.getHue() - base.getHue());
+	hue -= std::floor(hue);
+	auto saturation = jlimit(0.0f, 1.0f, colour.getSaturation() * accent.getSaturation());
+
+	return Colour::fromHSV(hue, saturation, colour.getBrightness(), 1.0f).getARGB() & 0x00ffffff;
+}
+
+void FxTheme::rebuildAccentImages()
+{
+	for (int i = 0; i < FxImage::NumImages; i++)
+	{
+		auto& image = accent_images_[static_cast<size_t>(i)];
+		image.clear();
+
+		// The remove icon is red for "delete" in both themes, not an accent.
+		if (accent_colour_.isTransparent() || i == FxImage::RemoveButton)
+		{
+			continue;
+		}
+
+		std::string svg(theme_images_[theme_mode_][i], static_cast<size_t>(theme_image_sizes_[theme_mode_][i]));
+		auto changed = false;
+
+		for (auto pos = svg.find('#'); pos != std::string::npos; pos = svg.find('#', pos + 1))
+		{
+			if (pos + 7 > svg.size())
+				break;
+
+			auto is_rgb = true;
+			for (size_t k = pos + 1; k < pos + 7; k++)
+				is_rgb = is_rgb && isHexDigit(svg[k]);
+			if (!is_rgb || (pos + 7 < svg.size() && isHexDigit(svg[pos + 7])))
+				continue;
+
+			auto rgb = static_cast<uint32>(std::stoul(svg.substr(pos + 1, 6), nullptr, 16));
+			auto recoloured = applyAccent(rgb, accent_colour_, true);
+			if (recoloured != rgb)
+			{
+				svg.replace(pos + 1, 6, String::toHexString(static_cast<int>(recoloured)).paddedLeft('0', 6).toStdString());
+				changed = true;
+			}
+		}
+
+		if (changed)
+		{
+			image = std::move(svg);
+		}
+	}
 }
 
 Rectangle<int> FxTheme::getTooltipBounds(const String& tipText, Point<int> screenPos, Rectangle<int> parentArea)

@@ -33,6 +33,10 @@ The owner prepares a change on a branch based on `upstream/main` and opens a pul
 The owner adds fork features (for example to the CLI, `fxmcp` or the DSP tutorial) without breaking
 S1 to S3. Independent check: the checks of the area changed, plus AC1 and AC3.
 
+### S5 (P2): Settings in one place
+The owner opens one settings window from a gear icon in the title bar and finds every app and
+preset action there, including theme, accent colour and donation. Independent check: AC7 to AC10.
+
 ## Functional requirements
 | Id | Priority | Requirement | Scenario |
 |---|---|---|---|
@@ -41,6 +45,10 @@ S1 to S3. Independent check: the checks of the area changed, plus AC1 and AC3.
 | R3 | P1 | The fork's `main` must differ from `upstream/main` only by fork-only files or intended fork features. | S2 |
 | R4 | P2 | A branch meant for an upstream pull request must contain no fork-only files. | S3 |
 | R5 | P1 | Fork work must not commit build output (new `release/` installers, `bin/` executables or PDBs). | S1, S2 |
+| R6 | P2 | The main window title bar must show a gear button at the top right that opens the settings window directly, and no menu (hamburger) or donate button. | S5 |
+| R7 | P2 | Every action of the former menu (save new, overwrite, undo, rename, delete, export, import and download presets; check for updates; theme; always on top; donate) must be available in the settings window, enabled under the same conditions as before. | S5 |
+| R8 | P2 | Donate and Check for updates must be in the settings window's About page. | S5 |
+| R9 | P2 | The user must be able to choose an accent colour (theme default, a set of presets, or a custom colour) that applies to controls, icons and the visualizer in both themes and persists across restarts. | S5 |
 
 ## Non-functional requirements
 | Id | Requirement | Measure |
@@ -56,7 +64,7 @@ S1 to S3. Independent check: the checks of the area changed, plus AC1 and AC3.
 
 ## Out of scope
 - Building the virtual audio driver and the installer (`Installer/`, Advanced Installer).
-- The Windows 7 build (`fxsound/ProjectWin7`, JUCE 6.1.6) and the ARM64 and x86 builds, until needed.
+- The Windows 7 build (`fxsound/ProjectWin7`, JUCE 6.1.6) and its compatibility checks, and the ARM64 and x86 builds, unless the owner asks. Fork code only has to build and run with the x64 JUCE 9 build.
 - Publishing releases.
 
 ## Acceptance criteria
@@ -75,6 +83,18 @@ S1 to S3. Independent check: the checks of the area changed, plus AC1 and AC3.
   Check: `git status --short`, review of `git diff --stat upstream/main main`.
 - [x] AC6 (N2): `node tests/spot-values.js` in `web/dsp-tutorial` reports all spot checks passed.
   Check: the Test command.
+
+- [x] AC7 (R6): Given the main window in either view, then the title bar's top left shows only the
+  logo, the top right shows gear, power, resize and minimize, and clicking the gear (or Alt+Enter)
+  opens the settings window. Check: run the app and screenshot.
+- [ ] AC8 (R7): Given a modified user preset with power on, when the Presets page is open, then save
+  new, overwrite, undo and delete are enabled and work; with power off they are disabled.
+  Check: manual steps on the running app.
+- [x] AC9 (R8): The About page shows Donate (opens the PayPal donation page) and Check for updates.
+  Check: screenshot of the About page.
+- [x] AC10 (R9): Choosing a non-default accent in Appearance recolours buttons, sliders, icons and the
+  visualizer immediately in both themes, and the choice is still applied after restarting.
+  Check: screenshots before and after, then restart.
 
 ## Open questions
 - None.

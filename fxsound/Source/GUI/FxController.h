@@ -146,6 +146,8 @@ public:
 
 	FxThemeMode getThemeMode();
 	void setThemeMode(FxThemeMode mode);
+	Colour getAccentColour();
+	void setAccentColour(Colour accent); // transparentBlack restores the theme's accent
 
 	bool isAlwaysOnTop();
 	void setAlwaysOnTop(bool always_on_top);

@@ -19,21 +19,187 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <JuceHeader.h>
 #include "FxSettingsDialog.h"
 #include "FxMessage.h"
+#include "FxPresetExportDialog.h"
+#include "FxPresetImportDialog.h"
 #include "../Utils/SysInfo/SysInfo.h"
 
-//==============================================================================
-FxSettingsDialog::FxSettingsDialog() : FxWindow("Settings"), tooltip_window_(this)
+namespace
 {
-	setContent(&settings_content_);
+	// Sidebar icons for the fork's new pages, in the style of the bundled 24 px grey icons.
+	const char PRESETS_ICON_SVG[] =
+		R"(<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">)"
+		R"(<line x1="3" y1="7" x2="13.5" y2="7" stroke="#7E7E7E" stroke-width="2" stroke-linecap="round"/>)"
+		R"(<line x1="18.5" y1="7" x2="21" y2="7" stroke="#7E7E7E" stroke-width="2" stroke-linecap="round"/>)"
+		R"(<circle cx="16" cy="7" r="2.5" fill="#7E7E7E"/>)"
+		R"(<line x1="3" y1="12" x2="9.5" y2="12" stroke="#7E7E7E" stroke-width="2" stroke-linecap="round"/>)"
+		R"(<line x1="14.5" y1="12" x2="21" y2="12" stroke="#7E7E7E" stroke-width="2" stroke-linecap="round"/>)"
+		R"(<circle cx="12" cy="12" r="2.5" fill="#7E7E7E"/>)"
+		R"(<line x1="3" y1="17" x2="6.5" y2="17" stroke="#7E7E7E" stroke-width="2" stroke-linecap="round"/>)"
+		R"(<line x1="11.5" y1="17" x2="21" y2="17" stroke="#7E7E7E" stroke-width="2" stroke-linecap="round"/>)"
+		R"(<circle cx="9" cy="17" r="2.5" fill="#7E7E7E"/></svg>)";
+
+	const char APPEARANCE_ICON_SVG[] =
+		R"(<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">)"
+		R"(<path d="M12 3C7 3 3 6.8 3 11.6C3 16.3 6.7 20.5 11.2 20.5C12.4 20.5 13.1 19.7 13.1 18.7C13.1 18.1 12.8 17.7 12.5 17.3C12.2 16.9 12 16.5 12 16C12 15.1 12.7 14.4 13.6 14.4H15.7C18.7 14.4 21 12.1 21 9.3C21 5.8 17 3 12 3Z" stroke="#7E7E7E" stroke-width="1.8" stroke-linejoin="round"/>)"
+		R"(<circle cx="7.6" cy="11.4" r="1.4" fill="#7E7E7E"/>)"
+		R"(<circle cx="9.8" cy="7.3" r="1.4" fill="#7E7E7E"/>)"
+		R"(<circle cx="14.6" cy="7.1" r="1.4" fill="#7E7E7E"/></svg>)";
+
+	struct AccentPreset
+	{
+		const char* name;
+		float hue_degrees;
+	};
+
+	const AccentPreset ACCENT_PRESETS[] = {
+		{ "Red", 350.0f }, { "Orange", 24.0f }, { "Amber", 42.0f }, { "Green", 140.0f }, { "Teal", 172.0f },
+		{ "Blue", 205.0f }, { "Indigo", 232.0f }, { "Violet", 268.0f }, { "Pink", 322.0f } };
+
+	Colour presetColour(const AccentPreset& preset)
+	{
+		return Colour::fromHSV(preset.hue_degrees / 360.0f, 1.0f, 1.0f, 1.0f);
+	}
+
+	bool isPresetAccent(Colour accent)
+	{
+		for (auto& preset : ACCENT_PRESETS)
+		{
+			if (presetColour(preset) == accent)
+				return true;
+		}
+		return false;
+	}
+
+	// Colour picker shown in a call-out from the custom swatch. Changes are applied live, debounced
+	// so dragging across the colour space does not restyle the app on every mouse move.
+	class AccentPicker : public Component, private ChangeListener, private Timer
+	{
+	public:
+		AccentPicker(Colour initial)
+			: selector_(ColourSelector::showColourAtTop | ColourSelector::showColourspace | ColourSelector::editableColour)
+		{
+			selector_.setColour(ColourSelector::backgroundColourId, Colour(FXCOLOR(WindowBackground)).withAlpha(1.0f));
+			selector_.setColour(ColourSelector::labelTextColourId, Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f));
+			selector_.setCurrentColour(initial, NotificationType::dontSendNotification);
+			selector_.addChangeListener(this);
+			addAndMakeVisible(selector_);
+			setSize(260, 280);
+		}
+
+		~AccentPicker() override
+		{
+			selector_.removeChangeListener(this);
+			if (pending_)
+			{
+				apply();
+			}
+		}
+
+		void resized() override
+		{
+			selector_.setBounds(getLocalBounds());
+		}
+
+	private:
+		void changeListenerCallback(ChangeBroadcaster*) override
+		{
+			pending_ = true;
+			startTimer(150);
+		}
+
+		void timerCallback() override
+		{
+			stopTimer();
+			apply();
+		}
+
+		void apply()
+		{
+			pending_ = false;
+			FxController::getInstance().setAccentColour(selector_.getCurrentColour().withAlpha(1.0f));
+		}
+
+		ColourSelector selector_;
+		bool pending_ = false;
+	};
+}
+
+//==============================================================================
+Component::SafePointer<FxSettingsDialog> FxSettingsDialog::instance_;
+
+void FxSettingsDialog::show(Page page)
+{
+	if (auto* dialog = instance_.getComponent())
+	{
+		if (dialog->settings_content_ != nullptr)
+		{
+			dialog->settings_content_->showPage(page);
+		}
+		dialog->toFront(true);
+		return;
+	}
+
+	auto* dialog = new FxSettingsDialog(page);
+	instance_ = dialog;
+	dialog->enterModalState(true, ModalCallbackFunction::create([](int)
+	{
+		FxController::getInstance().refreshOutputList();
+	}), true);
+}
+
+FxSettingsDialog::FxSettingsDialog(Page page) : FxWindow("Settings"), tooltip_window_(this)
+{
+	built_theme_mode_ = FxTheme::getThemeMode();
+	built_language_ = FxController::getInstance().getLanguage();
+
+	settings_content_ = std::make_unique<SettingsComponent>(page);
+	setContent(settings_content_.get());
 	centreWithSize(getWidth(), getHeight());
 	addToDesktop(0);
 	toFront(true);
+}
+
+FxSettingsDialog::~FxSettingsDialog()
+{
+	cancelPendingUpdate();
 }
 
 void FxSettingsDialog::closeButtonPressed()
 {
 	exitModalState(0);
 	removeFromDesktop();
+}
+
+void FxSettingsDialog::lookAndFeelChanged()
+{
+	if (settings_content_ == nullptr)
+	{
+		return;
+	}
+
+	// Accent colours are read at paint time, so an accent change only needs a repaint. A theme or
+	// language change also alters colours and fonts that controls copied when they were built.
+	if (FxTheme::getThemeMode() != built_theme_mode_ || FxController::getInstance().getLanguage() != built_language_)
+	{
+		triggerAsyncUpdate(); // Not now: the change may come from a control inside the content
+	}
+	else
+	{
+		repaint();
+	}
+}
+
+void FxSettingsDialog::handleAsyncUpdate()
+{
+	auto page = settings_content_ != nullptr ? settings_content_->getPage() : Page::Presets;
+
+	built_theme_mode_ = FxTheme::getThemeMode();
+	built_language_ = FxController::getInstance().getLanguage();
+
+	auto content = std::make_unique<SettingsComponent>(page);
+	setContent(content.get());
+	settings_content_ = std::move(content);
+	repaint();
 }
 
 void FxSettingsDialog::paint(Graphics& g)
@@ -74,6 +240,13 @@ void FxSettingsDialog::SettingsButton::paint(Graphics& g)
 	auto& theme = dynamic_cast<FxTheme&>(getLookAndFeel());
 	g.setFont(theme.getNormalFont().withHeight(15.0f));
 	g.drawText(TRANS(getName()), juce::Rectangle<int>(bounds.getHeight()+5, 0, w, bounds.getHeight()), Justification::centredLeft);
+
+	// Accent bar marking the open page
+	if (getToggleState())
+	{
+		g.setColour(Colour(FXCOLOR(ImageButton)).withAlpha(1.0f));
+		g.fillRoundedRectangle(juce::Rectangle<float>((float)bounds.getWidth() - 4.0f, 10.0f, 3.0f, (float)bounds.getHeight() - 20.0f), 1.5f);
+	}
 }
 
 bool FxSettingsDialog::keyPressed(const KeyPress& key)
@@ -88,88 +261,82 @@ bool FxSettingsDialog::keyPressed(const KeyPress& key)
 	return Component::keyPressed(key);
 }
 
-FxSettingsDialog::SettingsComponent::SettingsComponent()
+//==============================================================================
+FxSettingsDialog::SettingsComponent::SettingsComponent(Page page) : page_(page)
 {
-	audio_button_ = std::make_unique<SettingsButton>("Audio");
-	audio_button_->setToggleState(true, NotificationType::dontSendNotification);
-	audio_button_->setImage(Drawable::createFromImageData(BinaryData::speaker_svg, BinaryData::speaker_svgSize).get());
-	audio_button_->addListener(this);
+	struct PageInfo { const char* name; const char* icon; int icon_size; };
+	const PageInfo pages[] = {
+		{ "Presets", PRESETS_ICON_SVG, static_cast<int>(sizeof(PRESETS_ICON_SVG) - 1) },
+		{ "Audio", BinaryData::speaker_svg, BinaryData::speaker_svgSize },
+		{ "Appearance", APPEARANCE_ICON_SVG, static_cast<int>(sizeof(APPEARANCE_ICON_SVG) - 1) },
+		{ "General", BinaryData::settings_svg, BinaryData::settings_svgSize },
+		{ "About", BinaryData::question_svg, BinaryData::question_svgSize } };
 
+	for (auto& info : pages)
+	{
+		auto* button = new SettingsButton(info.name);
+		button->setImage(Drawable::createFromImageData(info.icon, static_cast<size_t>(info.icon_size)).get());
+		button->addListener(this);
+		page_buttons_.add(button);
+		addAndMakeVisible(button);
+	}
 
-	general_button_ = std::make_unique<SettingsButton>("General");
-	general_button_->setToggleState(false, NotificationType::dontSendNotification);
-	general_button_->setImage(Drawable::createFromImageData(BinaryData::settings_svg, BinaryData::settings_svgSize).get());
-	general_button_->addListener(this);
-	
-	help_button_ = std::make_unique<SettingsButton>("Help");
-	help_button_->setToggleState(false, NotificationType::dontSendNotification);
-	help_button_->setImage(Drawable::createFromImageData(BinaryData::question_svg, BinaryData::question_svgSize).get());
-	help_button_->addListener(this);    
-
-	addAndMakeVisible(audio_button_.get());
-	addAndMakeVisible(general_button_.get());
-	addAndMakeVisible(help_button_.get());
-
-	addAndMakeVisible(audio_settings_pane_);
-	addChildComponent(general_settings_pane_);
-	addChildComponent(help_settings_pane_);
+	panes_.add(new PresetsSettingsPane());
+	panes_.add(new AudioSettingsPane());
+	panes_.add(new AppearanceSettingsPane());
+	panes_.add(new GeneralSettingsPane());
+	panes_.add(new AboutSettingsPane());
+	for (auto* pane : panes_)
+	{
+		addChildComponent(pane);
+	}
 
     setSize(WIDTH, HEIGHT);
+	showPage(page);
+}
+
+void FxSettingsDialog::SettingsComponent::showPage(Page page)
+{
+	page_ = page;
+	for (int i = 0; i < page_buttons_.size(); i++)
+	{
+		auto selected = i == static_cast<int>(page);
+		page_buttons_[i]->setToggleState(selected, NotificationType::dontSendNotification);
+		panes_[i]->setVisible(selected);
+	}
 }
 
 void FxSettingsDialog::SettingsComponent::resized()
 {
-	audio_button_->setBounds(BUTTON_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-	general_button_->setBounds(BUTTON_X, audio_button_->getBottom() + 20, BUTTON_WIDTH, BUTTON_HEIGHT);
-	help_button_->setBounds(BUTTON_X, general_button_->getBottom() + 20, BUTTON_WIDTH, BUTTON_HEIGHT);
+	for (int i = 0; i < page_buttons_.size(); i++)
+	{
+		page_buttons_[i]->setBounds(BUTTON_X, BUTTON_Y + i * (BUTTON_HEIGHT + BUTTON_GAP), BUTTON_WIDTH, BUTTON_HEIGHT);
+	}
 
 	juce::Rectangle<int> pane_rect(SEPARATOR_X + 1, 1, getWidth() - SEPARATOR_X + 1, getHeight() - 1);
-	audio_settings_pane_.setBounds(pane_rect);
-	general_settings_pane_.setBounds(pane_rect);
-	help_settings_pane_.setBounds(pane_rect);
+	for (auto* pane : panes_)
+	{
+		pane->setBounds(pane_rect);
+	}
 }
 
 void  FxSettingsDialog::SettingsComponent::buttonClicked(Button* button)
 {
-	if (button == audio_button_.get())
+	auto index = page_buttons_.indexOf(dynamic_cast<SettingsButton*>(button));
+	if (index >= 0)
 	{
-		button->setToggleState(true, NotificationType::dontSendNotification);
-		general_button_->setToggleState(false, NotificationType::dontSendNotification);
-		help_button_->setToggleState(false, NotificationType::dontSendNotification);
-
-		audio_settings_pane_.setVisible(true);
-		general_settings_pane_.setVisible(false);
-		help_settings_pane_.setVisible(false);
-	}
-	else if (button == general_button_.get())
-	{
-		button->setToggleState(true, NotificationType::dontSendNotification);
-		audio_button_->setToggleState(false, NotificationType::dontSendNotification);
-		help_button_->setToggleState(false, NotificationType::dontSendNotification);
-
-		general_settings_pane_.setVisible(true);
-		audio_settings_pane_.setVisible(false);
-		help_settings_pane_.setVisible(false);
-	}
-	else if (button == help_button_.get())
-	{
-		button->setToggleState(true, NotificationType::dontSendNotification);
-		audio_button_->setToggleState(false, NotificationType::dontSendNotification);
-		general_button_->setToggleState(false, NotificationType::dontSendNotification);
-
-		help_settings_pane_.setVisible(true);
-		audio_settings_pane_.setVisible(false);
-		general_settings_pane_.setVisible(false);
+		showPage(static_cast<Page>(index));
 	}
 }
 
+//==============================================================================
 FxSettingsDialog::SettingsPane::SettingsPane(String name)
 {
 	name_ = name;
 	auto& theme = dynamic_cast<FxTheme&>(getLookAndFeel());
 
     title_.setFont(theme.getTitleFont());
-	title_.setText(TRANS(name_), NotificationType::dontSendNotification);	
+	title_.setText(TRANS(name_), NotificationType::dontSendNotification);
 	title_.setColour(Label::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
 	title_.setJustificationType(Justification::centredLeft);
 	addAndMakeVisible(title_);
@@ -180,13 +347,382 @@ void FxSettingsDialog::SettingsPane::paint(Graphics&)
     auto& theme = dynamic_cast<FxTheme&>(getLookAndFeel());
 
     title_.setFont(theme.getTitleFont());
-    title_.setText(TRANS(name_), NotificationType::dontSendNotification);    
+    title_.setText(TRANS(name_), NotificationType::dontSendNotification);
 }
 
+void FxSettingsDialog::SettingsPane::styleSectionTitle(Label& label)
+{
+	label.setColour(Label::ColourIds::textColourId, Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f));
+	label.setJustificationType(Justification::centredLeft);
+}
+
+void FxSettingsDialog::SettingsPane::styleHint(Label& label)
+{
+	label.setColour(Label::ColourIds::textColourId, Colour(FXCOLOR(DefaultText)).withAlpha(1.0f));
+	label.setJustificationType(Justification::topLeft);
+}
+
+void FxSettingsDialog::SettingsPane::styleToggle(ToggleButton& toggle)
+{
+	toggle.setMouseCursor(MouseCursor::PointingHandCursor);
+	toggle.setColour(ToggleButton::ColourIds::tickColourId, Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f));
+	toggle.setColour(ToggleButton::ColourIds::textColourId, Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f));
+	toggle.setWantsKeyboardFocus(true);
+}
+
+void FxSettingsDialog::SettingsPane::stylePrimaryButton(TextButton& button)
+{
+	// Accent fill comes from the look and feel, so it follows accent changes without a rebuild.
+	button.setMouseCursor(MouseCursor::PointingHandCursor);
+	button.setWantsKeyboardFocus(true);
+}
+
+void FxSettingsDialog::SettingsPane::styleSecondaryButton(TextButton& button)
+{
+	button.setMouseCursor(MouseCursor::PointingHandCursor);
+	button.setWantsKeyboardFocus(true);
+	button.setColour(TextButton::ColourIds::buttonColourId, Colour(FXCOLOR(MenuBackground)).withAlpha(1.0f));
+	button.setColour(TextButton::ColourIds::textColourOffId, Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f));
+}
+
+void FxSettingsDialog::SettingsPane::styleTextEditor(TextEditor& editor)
+{
+	auto& theme = dynamic_cast<FxTheme&>(LookAndFeel::getDefaultLookAndFeel());
+
+	editor.setFont(theme.getNormalFont());
+	editor.setIndents(8, 6);
+	editor.setColour(TextEditor::ColourIds::backgroundColourId, Colour(FXCOLOR(DefaultFill)).withAlpha(1.0f));
+	editor.setColour(TextEditor::ColourIds::outlineColourId, Colour(FXCOLOR(MenuBackground)).withAlpha(1.0f));
+	editor.setColour(TextEditor::ColourIds::focusedOutlineColourId, Colour(FXCOLOR(DefaultText)).withAlpha(1.0f));
+	editor.setInputRestrictions(64);
+}
+
+//==============================================================================
+FxSettingsDialog::PresetsSettingsPane::PresetsSettingsPane() : SettingsPane("Presets")
+{
+	setFocusContainerType(FocusContainerType::keyboardFocusContainer);
+
+	styleSectionTitle(current_title_);
+	current_value_.setColour(Label::ColourIds::textColourId, Colour(FXCOLOR(DefaultText)).withAlpha(1.0f));
+	current_value_.setJustificationType(Justification::centredLeft);
+
+	styleSecondaryButton(overwrite_button_);
+	styleSecondaryButton(undo_button_);
+	styleSecondaryButton(delete_button_);
+
+	overwrite_button_.onClick = []() { FxController::getInstance().savePreset(); };
+	undo_button_.onClick = []() { FxController::getInstance().undoPreset(); };
+	delete_button_.onClick = []() {
+		auto& model = FxModel::getModel();
+		auto name = model.getPreset(model.getSelectedPreset()).name;
+		FxConfirmationMessage::showMessage(TRANS("Delete preset %s?").replace("%s", name), FxConfirmationMessage::Style::YesNo,
+			[](bool yes)
+			{
+				if (yes)
+				{
+					FxController::getInstance().deletePreset();
+				}
+			},
+			TRANS("Delete"), TRANS("Cancel"));
+	};
+
+	styleSectionTitle(save_title_);
+	styleTextEditor(save_editor_);
+	save_editor_.setInputFilter(&save_filter_, false);
+	save_editor_.onTextChange = [this]() { refresh(); };
+	save_editor_.onReturnKey = [this]() { saveNewPreset(); };
+	stylePrimaryButton(save_button_);
+	save_button_.onClick = [this]() { saveNewPreset(); };
+	styleHint(save_error_);
+	save_error_.setColour(Label::ColourIds::textColourId, Colour(FXCOLOR(InvalidTextBorder)).withAlpha(1.0f));
+
+	styleSectionTitle(rename_title_);
+	styleTextEditor(rename_editor_);
+	rename_editor_.setInputFilter(&rename_filter_, false);
+	rename_editor_.onTextChange = [this]() { refresh(); };
+	rename_editor_.onReturnKey = [this]() { renamePreset(); };
+	stylePrimaryButton(rename_button_);
+	rename_button_.onClick = [this]() { renamePreset(); };
+	styleHint(rename_error_);
+	rename_error_.setColour(Label::ColourIds::textColourId, Colour(FXCOLOR(InvalidTextBorder)).withAlpha(1.0f));
+
+	styleSectionTitle(share_title_);
+	styleSecondaryButton(import_button_);
+	styleSecondaryButton(export_button_);
+	import_button_.onClick = []() {
+		auto* preset_import_dialog = new FxPresetImportDialog();
+		preset_import_dialog->enterModalState(true, nullptr, true);
+	};
+	export_button_.onClick = []() {
+		auto* preset_export_dialog = new FxPresetExportDialog();
+		preset_export_dialog->enterModalState(true, nullptr, true);
+	};
+	download_link_.setURL(URL(L"https://www.fxsound.com/presets"));
+	download_link_.setJustificationType(Justification::topLeft);
+
+	styleSectionTitle(reset_title_);
+	styleSecondaryButton(reset_button_);
+	reset_button_.onClick = []() {
+		FxConfirmationMessage::showMessage(TRANS("Reset presets to factory defaults? This deletes your own presets and undoes changes to the built-in ones."),
+			FxConfirmationMessage::Style::YesNo,
+			[](bool yes)
+			{
+				if (yes)
+				{
+					FxController::getInstance().resetPresets();
+				}
+			},
+			TRANS("Reset"), TRANS("Cancel"));
+	};
+
+	styleHint(power_hint_);
+
+	addAndMakeVisible(current_title_);
+	addAndMakeVisible(current_value_);
+	addAndMakeVisible(overwrite_button_);
+	addAndMakeVisible(undo_button_);
+	addAndMakeVisible(delete_button_);
+	addAndMakeVisible(save_title_);
+	addAndMakeVisible(save_editor_);
+	addAndMakeVisible(save_button_);
+	addAndMakeVisible(save_error_);
+	addAndMakeVisible(rename_title_);
+	addAndMakeVisible(rename_editor_);
+	addAndMakeVisible(rename_button_);
+	addAndMakeVisible(rename_error_);
+	addAndMakeVisible(share_title_);
+	addAndMakeVisible(import_button_);
+	addAndMakeVisible(export_button_);
+	addAndMakeVisible(download_link_);
+	addAndMakeVisible(reset_title_);
+	addAndMakeVisible(reset_button_);
+	addChildComponent(power_hint_);
+
+	setText();
+	refresh();
+
+	FxModel::getModel().addListener(this);
+}
+
+FxSettingsDialog::PresetsSettingsPane::~PresetsSettingsPane()
+{
+	FxModel::getModel().removeListener(this);
+}
+
+void FxSettingsDialog::PresetsSettingsPane::modelChanged(FxModel::Event)
+{
+	refresh();
+}
+
+bool FxSettingsDialog::PresetsSettingsPane::isNewNameUsable(const String& name) const
+{
+	return name.isNotEmpty() && FxModel::getModel().isPresetNameValid(name);
+}
+
+void FxSettingsDialog::PresetsSettingsPane::refresh()
+{
+	auto& model = FxModel::getModel();
+	auto& controller = FxController::getInstance();
+
+	auto power = model.getPowerState();
+	auto preset = model.getPreset(model.getSelectedPreset());
+	auto user_preset = preset.type == FxModel::PresetType::UserPreset;
+	auto modified = model.isPresetModified();
+
+	String details = user_preset ? TRANS("your preset") : TRANS("built-in preset");
+	if (modified)
+	{
+		details += String(", ") + TRANS("modified");
+	}
+	current_value_.setText(preset.name + "  (" + details + ")", NotificationType::dontSendNotification);
+
+	// Same conditions as the menu these actions came from
+	overwrite_button_.setEnabled(modified && user_preset && power);
+	undo_button_.setEnabled(modified && power);
+	delete_button_.setEnabled(user_preset && power);
+
+	auto limit_reached = model.getUserPresetCount() >= controller.getMaxUserPresets();
+	auto can_save_new = modified && !limit_reached && power;
+	save_editor_.setEnabled(can_save_new);
+	String save_hint;
+	if (!power)
+		save_hint = TRANS("Turn on FxSound to save presets");
+	else if (limit_reached)
+		save_hint = TRANS("Reached the limit on new presets.");
+	else if (!modified)
+		save_hint = TRANS("Adjust the current preset to save it as a new one");
+	else
+		save_hint = TRANS("Enter your preset name");
+	save_editor_.setTextToShowWhenEmpty(save_hint, Colour(FXCOLOR(HintText)).withAlpha(1.0f));
+
+	auto save_name = save_editor_.getText().trim();
+	save_button_.setEnabled(can_save_new && isNewNameUsable(save_name));
+	save_button_.setAlpha(save_button_.isEnabled() ? 1.0f : 0.45f); // The accent fill alone does not read as disabled
+	save_error_.setText(save_name.isNotEmpty() && !model.isPresetNameValid(save_name) ? TRANS("A preset with this name already exists") : String(),
+		NotificationType::dontSendNotification);
+
+	auto can_rename = !modified && user_preset && power;
+	rename_editor_.setEnabled(can_rename);
+	String rename_hint;
+	if (!power)
+		rename_hint = TRANS("Turn on FxSound to rename presets");
+	else if (!user_preset)
+		rename_hint = TRANS("Built-in presets can't be renamed");
+	else if (modified)
+		rename_hint = TRANS("Save or undo the changes before renaming");
+	else
+		rename_hint = TRANS("Enter new preset name");
+	rename_editor_.setTextToShowWhenEmpty(rename_hint, Colour(FXCOLOR(HintText)).withAlpha(1.0f));
+
+	auto rename_name = rename_editor_.getText().trim();
+	rename_button_.setEnabled(can_rename && isNewNameUsable(rename_name));
+	rename_button_.setAlpha(rename_button_.isEnabled() ? 1.0f : 0.45f);
+	rename_error_.setText(rename_name.isNotEmpty() && !model.isPresetNameValid(rename_name) ? TRANS("A preset with this name already exists") : String(),
+		NotificationType::dontSendNotification);
+
+	import_button_.setEnabled(!modified && power);
+	export_button_.setEnabled(!modified && power);
+
+	auto any_modified = false;
+	for (auto i = 0; i < model.getPresetCount(); i++)
+	{
+		if (model.isPresetModified(i))
+		{
+			any_modified = true;
+			break;
+		}
+	}
+	reset_button_.setEnabled(model.getUserPresetCount() > 0 || any_modified);
+
+	power_hint_.setVisible(!power);
+
+	save_editor_.repaint();
+	rename_editor_.repaint();
+}
+
+void FxSettingsDialog::PresetsSettingsPane::saveNewPreset()
+{
+	if (!save_button_.isEnabled())
+	{
+		return;
+	}
+
+	auto name = save_editor_.getText().trim();
+	save_editor_.clear();
+	FxController::getInstance().savePreset(name);
+	refresh();
+}
+
+void FxSettingsDialog::PresetsSettingsPane::renamePreset()
+{
+	if (!rename_button_.isEnabled())
+	{
+		return;
+	}
+
+	auto name = rename_editor_.getText().trim();
+	rename_editor_.clear();
+	FxController::getInstance().renamePreset(name);
+	refresh();
+}
+
+void FxSettingsDialog::PresetsSettingsPane::resized()
+{
+	title_.setBounds(getLocalBounds().withLeft(X_MARGIN).withTop(Y_MARGIN).withHeight(TITLE_HEIGHT));
+
+	auto width = getWidth() - X_MARGIN * 2 - 10;
+	auto third = (width - BUTTON_GAP * 2) / 3;
+	auto action_width = 110;
+	auto editor_width = width - action_width - BUTTON_GAP;
+	auto y = CONTENT_Y;
+
+	current_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	y = current_title_.getBottom() + 2;
+	current_value_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	y = current_value_.getBottom() + 8;
+	overwrite_button_.setBounds(X_MARGIN, y, third, BUTTON_HEIGHT);
+	undo_button_.setBounds(overwrite_button_.getRight() + BUTTON_GAP, y, third, BUTTON_HEIGHT);
+	delete_button_.setBounds(undo_button_.getRight() + BUTTON_GAP, y, third, BUTTON_HEIGHT);
+	y = delete_button_.getBottom() + SECTION_GAP;
+
+	save_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	y = save_title_.getBottom() + 6;
+	save_editor_.setBounds(X_MARGIN, y, editor_width, BUTTON_HEIGHT);
+	save_button_.setBounds(save_editor_.getRight() + BUTTON_GAP, y, action_width, BUTTON_HEIGHT);
+	save_error_.setBounds(X_MARGIN, save_editor_.getBottom() + 2, width, 16);
+	y = save_error_.getBottom() + SECTION_GAP - 12;
+
+	rename_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	y = rename_title_.getBottom() + 6;
+	rename_editor_.setBounds(X_MARGIN, y, editor_width, BUTTON_HEIGHT);
+	rename_button_.setBounds(rename_editor_.getRight() + BUTTON_GAP, y, action_width, BUTTON_HEIGHT);
+	rename_error_.setBounds(X_MARGIN, rename_editor_.getBottom() + 2, width, 16);
+	y = rename_error_.getBottom() + SECTION_GAP - 12;
+
+	share_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	y = share_title_.getBottom() + 6;
+	import_button_.setBounds(X_MARGIN, y, third, BUTTON_HEIGHT);
+	export_button_.setBounds(import_button_.getRight() + BUTTON_GAP, y, third, BUTTON_HEIGHT);
+	download_link_.setBounds(X_MARGIN + 5, import_button_.getBottom() + 4, width, 20);
+	y = download_link_.getBottom() + SECTION_GAP - 6;
+
+	reset_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	y = reset_title_.getBottom() + 6;
+	auto reset_width = jmax(third * 2 + BUTTON_GAP, reset_button_.getBestWidthForHeight(BUTTON_HEIGHT) + 20);
+	reset_button_.setBounds(X_MARGIN, y, jmin(reset_width, width), BUTTON_HEIGHT);
+	y = reset_button_.getBottom() + 14;
+
+	power_hint_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+}
+
+void FxSettingsDialog::PresetsSettingsPane::paint(Graphics& g)
+{
+	g.fillAll(getLookAndFeel().findColour(ResizableWindow::backgroundColourId));
+
+	setText();
+
+	SettingsPane::paint(g);
+}
+
+void FxSettingsDialog::PresetsSettingsPane::setText()
+{
+	auto& theme = dynamic_cast<FxTheme&>(LookAndFeel::getDefaultLookAndFeel());
+
+	for (auto* label : { &current_title_, &save_title_, &rename_title_, &share_title_, &reset_title_ })
+	{
+		label->setFont(theme.getNormalFont());
+	}
+	for (auto* label : { &current_value_, &power_hint_, &save_error_, &rename_error_ })
+	{
+		label->setFont(theme.getSmallFont());
+	}
+
+	current_title_.setText(TRANS("Current preset"), NotificationType::dontSendNotification);
+	overwrite_button_.setButtonText(TRANS("Save changes"));
+	undo_button_.setButtonText(TRANS("Undo changes"));
+	delete_button_.setButtonText(TRANS("Delete"));
+
+	save_title_.setText(TRANS("Save New Preset"), NotificationType::dontSendNotification);
+	save_button_.setButtonText(TRANS("Save"));
+
+	rename_title_.setText(TRANS("Rename Preset"), NotificationType::dontSendNotification);
+	rename_button_.setButtonText(TRANS("Rename"));
+
+	share_title_.setText(TRANS("Import and export"), NotificationType::dontSendNotification);
+	import_button_.setButtonText(TRANS("Import Presets"));
+	export_button_.setButtonText(TRANS("Export Presets"));
+	download_link_.setButtonText(TRANS("Download Bonus Presets"));
+
+	reset_title_.setText(TRANS("Factory presets"), NotificationType::dontSendNotification);
+	reset_button_.setButtonText(TRANS("Reset presets to factory defaults"));
+
+	power_hint_.setText(TRANS("Turn on FxSound to manage presets."), NotificationType::dontSendNotification);
+}
+
+//==============================================================================
 FxSettingsDialog::AudioSettingsPane::AudioSettingsPane() :
 	SettingsPane("Audio"),
-	prioritize_new_output_toggle_(TRANS("Prioritize new output devices")),
-	reset_presets_button_(TRANS("Reset presets to factory defaults"))
+	prioritize_new_output_toggle_(TRANS("Prioritize new output devices"))
 {
 	setFocusContainerType(FocusContainerType::keyboardFocusContainer);
 
@@ -197,42 +733,16 @@ FxSettingsDialog::AudioSettingsPane::AudioSettingsPane() :
 	output_preference_.setWantsKeyboardFocus(true);
 	output_preference_.setEnabled(true);
 
-	prioritize_new_output_toggle_.setMouseCursor(MouseCursor::PointingHandCursor);
-	prioritize_new_output_toggle_.setColour(ToggleButton::ColourIds::tickColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	prioritize_new_output_toggle_.setColour(ToggleButton::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	prioritize_new_output_toggle_.setWantsKeyboardFocus(true);
-
-	reset_presets_button_.setSize(RESET_PRESETS_BUTTON_WIDTH, BUTTON_HEIGHT);
-	reset_presets_button_.setMouseCursor(MouseCursor::PointingHandCursor);
+	styleToggle(prioritize_new_output_toggle_);
 
 	prioritize_new_output_toggle_.setToggleState(FxController::getInstance().isNewOutputPrioritized(), NotificationType::dontSendNotification);
 	prioritize_new_output_toggle_.onClick = [this]() { FxController::getInstance().setNewOutputPrioritized(prioritize_new_output_toggle_.getToggleState()); };
-
-	auto preset_modified = false;
-	auto preset_count = FxModel::getModel().getPresetCount();
-	for (auto i = 0; i < preset_count; i++)
-	{
-		if (FxModel::getModel().isPresetModified(i))
-		{
-			preset_modified = true;
-			break;
-		}
-	}
-	reset_presets_button_.setEnabled(FxModel::getModel().getUserPresetCount() > 0 || preset_modified);
-
-	reset_presets_button_.onClick = [this]() {
-		auto& controller = FxController::getInstance();
-
-		controller.resetPresets();
-		reset_presets_button_.setEnabled(false);
-		};
 
 	setText();
 
 	addAndMakeVisible(&output_preference_title_);
 	addAndMakeVisible(&output_preference_);
 	addAndMakeVisible(&prioritize_new_output_toggle_);
-	addAndMakeVisible(&reset_presets_button_);
 }
 
 FxSettingsDialog::AudioSettingsPane::~AudioSettingsPane()
@@ -257,9 +767,6 @@ void FxSettingsDialog::AudioSettingsPane::resized()
 	auto group_width = static_cast<float>(output_preference_.getRight() - group_x + GROUP_MARGIN);
 	auto group_height = static_cast<float>(prioritize_new_output_toggle_.getBottom() - group_y + GROUP_MARGIN);
 	output_preference_bounds_ = juce::Rectangle<float>(group_x, group_y, group_width, group_height);
-
-	y = prioritize_new_output_toggle_.getBottom() + 30;
-	resizeResetButton(X_MARGIN, y);
 }
 
 void FxSettingsDialog::AudioSettingsPane::paint(Graphics& g)
@@ -282,37 +789,6 @@ void FxSettingsDialog::AudioSettingsPane::setText()
 	output_preference_title_.setText(TRANS("Output Device Preference"), NotificationType::dontSendNotification);
 
 	prioritize_new_output_toggle_.setButtonText(TRANS("Prioritize new output devices"));
-
-	reset_presets_button_.setButtonText(TRANS("Reset presets to factory defaults"));
-	resizeResetButton(reset_presets_button_.getX(), reset_presets_button_.getY());
-}
-
-void FxSettingsDialog::AudioSettingsPane::resizeResetButton(int x, int y)
-{
-	String buttonText = reset_presets_button_.getButtonText();
-
-	int index = 0;
-	int lineCount = 1;
-	do {
-		index = buttonText.indexOfChar(index, L'\n');
-		if (index >= 0)
-		{
-			index++;
-			lineCount++;
-		}
-		else
-		{
-			break;
-		}
-	} while (lineCount <= 3); // Resize the button height for upto 3 lines of text
-
-	int buttonWidth = min(reset_presets_button_.getBestWidthForHeight(BUTTON_HEIGHT * lineCount), MAX_BUTTON_WIDTH);
-	if (buttonWidth < RESET_PRESETS_BUTTON_WIDTH)
-	{
-		buttonWidth = RESET_PRESETS_BUTTON_WIDTH;
-	}
-
-	reset_presets_button_.setBounds(x, y, buttonWidth, BUTTON_HEIGHT * lineCount);
 }
 
 void FxSettingsDialog::AudioSettingsPane::visibilityChanged()
@@ -323,16 +799,195 @@ void FxSettingsDialog::AudioSettingsPane::visibilityChanged()
     }
 }
 
-void FxSettingsDialog::AudioSettingsPane::mouseEnter(const MouseEvent& mouse_event)
+//==============================================================================
+FxSettingsDialog::AccentSwatch::AccentSwatch(String name, Colour accent, bool custom)
+	: Button(name), accent_(accent), custom_(custom)
 {
-	Component::mouseEnter(mouse_event);
+	setMouseCursor(MouseCursor::PointingHandCursor);
+	setWantsKeyboardFocus(true);
+	setTooltip(TRANS(name));
+	setTitle(TRANS(name));
 }
 
-void FxSettingsDialog::AudioSettingsPane::mouseExit(const MouseEvent& mouse_event)
+bool FxSettingsDialog::AccentSwatch::isSelected() const
 {
-	Component::mouseEnter(mouse_event);
+	auto current = FxTheme::getAccentColour();
+	if (custom_)
+	{
+		return !current.isTransparent() && !isPresetAccent(current);
+	}
+	return current == accent_;
 }
 
+void FxSettingsDialog::AccentSwatch::paintButton(Graphics& g, bool highlighted, bool)
+{
+	auto bounds = getLocalBounds().toFloat().reduced(4.0f);
+	auto selected = isSelected();
+
+	if (custom_ && !selected)
+	{
+		// Colour wheel: "pick any colour"
+		constexpr int segments = 12;
+		for (int k = 0; k < segments; k++)
+		{
+			Path segment;
+			segment.addPieSegment(bounds, k * MathConstants<float>::twoPi / segments,
+				(k + 1) * MathConstants<float>::twoPi / segments, 0.0f);
+			g.setColour(Colour::fromHSV((float)k / segments, 0.75f, 0.95f, 1.0f));
+			g.fillPath(segment);
+		}
+	}
+	else
+	{
+		g.setColour(FxTheme::previewAccent(custom_ ? FxTheme::getAccentColour() : accent_));
+		g.fillEllipse(bounds);
+	}
+
+	auto ring = Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f);
+	if (selected)
+	{
+		g.setColour(ring);
+		g.drawEllipse(getLocalBounds().toFloat().reduced(1.0f), 2.0f);
+	}
+	else if (highlighted || hasKeyboardFocus(false))
+	{
+		g.setColour(ring.withAlpha(0.4f));
+		g.drawEllipse(getLocalBounds().toFloat().reduced(1.0f), 1.5f);
+	}
+}
+
+FxSettingsDialog::AppearanceSettingsPane::AppearanceSettingsPane() : SettingsPane("Appearance")
+{
+	setFocusContainerType(FocusContainerType::keyboardFocusContainer);
+
+	styleSectionTitle(theme_title_);
+	for (auto* button : { &dark_button_, &light_button_ })
+	{
+		styleSecondaryButton(*button);
+		button->setClickingTogglesState(true);
+		button->setRadioGroupId(1);
+	}
+	dark_button_.setConnectedEdges(Button::ConnectedOnRight);
+	light_button_.setConnectedEdges(Button::ConnectedOnLeft);
+	dark_button_.setToggleState(FxTheme::getThemeMode() == FxThemeMode::Dark, NotificationType::dontSendNotification);
+	light_button_.setToggleState(FxTheme::getThemeMode() == FxThemeMode::Light, NotificationType::dontSendNotification);
+	dark_button_.onClick = []() { FxController::getInstance().setThemeMode(FxThemeMode::Dark); };
+	light_button_.onClick = []() { FxController::getInstance().setThemeMode(FxThemeMode::Light); };
+
+	styleSectionTitle(accent_title_);
+	styleHint(accent_hint_);
+
+	swatches_.add(new AccentSwatch("Theme default", Colours::transparentBlack));
+	for (auto& preset : ACCENT_PRESETS)
+	{
+		swatches_.add(new AccentSwatch(preset.name, presetColour(preset)));
+	}
+	swatches_.add(new AccentSwatch("Custom colour", Colours::transparentBlack, true));
+
+	for (auto* swatch : swatches_)
+	{
+		swatch->onClick = [this, swatch]() {
+			if (swatch->isCustom())
+			{
+				showCustomPicker();
+			}
+			else
+			{
+				FxController::getInstance().setAccentColour(swatch->getAccent());
+			}
+			repaint();
+		};
+		addAndMakeVisible(swatch);
+	}
+
+	styleSectionTitle(window_title_);
+	styleToggle(always_on_top_toggle_);
+	always_on_top_toggle_.setToggleState(FxController::getInstance().isAlwaysOnTop(), NotificationType::dontSendNotification);
+	always_on_top_toggle_.onClick = [this]() { FxController::getInstance().setAlwaysOnTop(always_on_top_toggle_.getToggleState()); };
+
+	addAndMakeVisible(theme_title_);
+	addAndMakeVisible(dark_button_);
+	addAndMakeVisible(light_button_);
+	addAndMakeVisible(accent_title_);
+	addAndMakeVisible(accent_hint_);
+	addAndMakeVisible(window_title_);
+	addAndMakeVisible(always_on_top_toggle_);
+
+	setText();
+}
+
+void FxSettingsDialog::AppearanceSettingsPane::showCustomPicker()
+{
+	auto current = FxTheme::getAccentColour();
+	auto initial = current.isTransparent() ? FxTheme::previewAccent(current) : current;
+
+	auto* custom = swatches_.getLast();
+	// Hosted inside the dialog: as a desktop window it would open behind the modal dialog.
+	auto* host = custom->getTopLevelComponent();
+	CallOutBox::launchAsynchronously(std::make_unique<AccentPicker>(initial), host->getLocalArea(custom, custom->getLocalBounds()), host);
+}
+
+void FxSettingsDialog::AppearanceSettingsPane::resized()
+{
+	title_.setBounds(getLocalBounds().withLeft(X_MARGIN).withTop(Y_MARGIN).withHeight(TITLE_HEIGHT));
+
+	auto width = getWidth() - X_MARGIN * 2 - 10;
+	auto y = CONTENT_Y;
+
+	theme_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	y = theme_title_.getBottom() + 6;
+	dark_button_.setBounds(X_MARGIN, y, THEME_BUTTON_WIDTH, BUTTON_HEIGHT);
+	light_button_.setBounds(dark_button_.getRight(), y, THEME_BUTTON_WIDTH, BUTTON_HEIGHT);
+	y = dark_button_.getBottom() + SECTION_GAP;
+
+	accent_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	y = accent_title_.getBottom() + 2;
+	accent_hint_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	y = accent_hint_.getBottom() + 6;
+	auto x = X_MARGIN - 2;
+	for (auto* swatch : swatches_)
+	{
+		swatch->setBounds(x, y, SWATCH_SIZE, SWATCH_SIZE);
+		x += SWATCH_SIZE + SWATCH_GAP;
+	}
+	y += SWATCH_SIZE + SECTION_GAP;
+
+	window_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	y = window_title_.getBottom() + 2;
+	always_on_top_toggle_.setBounds(X_MARGIN, y, width, TOGGLE_BUTTON_HEIGHT);
+}
+
+void FxSettingsDialog::AppearanceSettingsPane::paint(Graphics& g)
+{
+	g.fillAll(getLookAndFeel().findColour(ResizableWindow::backgroundColourId));
+
+	setText();
+
+	SettingsPane::paint(g);
+}
+
+void FxSettingsDialog::AppearanceSettingsPane::setText()
+{
+	auto& theme = dynamic_cast<FxTheme&>(LookAndFeel::getDefaultLookAndFeel());
+
+	for (auto* label : { &theme_title_, &accent_title_, &window_title_ })
+	{
+		label->setFont(theme.getNormalFont());
+	}
+	accent_hint_.setFont(theme.getSmallFont());
+
+	theme_title_.setText(TRANS("Theme"), NotificationType::dontSendNotification);
+	dark_button_.setButtonText(TRANS("Dark"));
+	light_button_.setButtonText(TRANS("Light"));
+
+	accent_title_.setText(TRANS("Accent colour"), NotificationType::dontSendNotification);
+	accent_hint_.setText(TRANS("Used for buttons, sliders, icons and the visualizer."), NotificationType::dontSendNotification);
+
+	window_title_.setText(TRANS("Window"), NotificationType::dontSendNotification);
+	always_on_top_toggle_.setButtonText(TRANS("Always On Top"));
+}
+
+//==============================================================================
 FxSettingsDialog::GeneralSettingsPane::GeneralSettingsPane() :
 	SettingsPane("General Preferences"),
 	launch_toggle_(TRANS("Launch on system startup")),
@@ -347,27 +1002,11 @@ FxSettingsDialog::GeneralSettingsPane::GeneralSettingsPane() :
 
 	setFocusContainerType(FocusContainerType::keyboardFocusContainer);
 
-	launch_toggle_.setMouseCursor(MouseCursor::PointingHandCursor);
-	launch_toggle_.setColour(ToggleButton::ColourIds::tickColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	launch_toggle_.setColour(ToggleButton::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	launch_toggle_.setWantsKeyboardFocus(true);
-	
-	hide_help_tips_toggle_.setMouseCursor(MouseCursor::PointingHandCursor);
-    hide_help_tips_toggle_.setColour(ToggleButton::ColourIds::tickColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-    hide_help_tips_toggle_.setColour(ToggleButton::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	hide_help_tips_toggle_.setWantsKeyboardFocus(true);
-	hide_notifications_toggle_.setMouseCursor(MouseCursor::PointingHandCursor);
-	hide_notifications_toggle_.setColour(ToggleButton::ColourIds::tickColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	hide_notifications_toggle_.setColour(ToggleButton::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	hide_notifications_toggle_.setWantsKeyboardFocus(true);
-	gpu_render_toggle_.setMouseCursor(MouseCursor::PointingHandCursor);
-	gpu_render_toggle_.setColour(ToggleButton::ColourIds::tickColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	gpu_render_toggle_.setColour(ToggleButton::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	gpu_render_toggle_.setWantsKeyboardFocus(true);
-	hotkeys_toggle_.setMouseCursor(MouseCursor::PointingHandCursor);
-	hotkeys_toggle_.setColour(ToggleButton::ColourIds::tickColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	hotkeys_toggle_.setColour(ToggleButton::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	hotkeys_toggle_.setWantsKeyboardFocus(true);
+	styleToggle(launch_toggle_);
+	styleToggle(hide_help_tips_toggle_);
+	styleToggle(hide_notifications_toggle_);
+	styleToggle(gpu_render_toggle_);
+	styleToggle(hotkeys_toggle_);
 
 	bool hotkey_enabled = FxModel::getModel().getHotkeySupport();
 	for (int i=0; i<hotkey_names.size(); i++)
@@ -387,7 +1026,7 @@ FxSettingsDialog::GeneralSettingsPane::GeneralSettingsPane() :
         hotkeys_toggle_.setToggleState(true, NotificationType::dontSendNotification);
         hotkeys_toggle_.setEnabled(false);
     }
-	hotkeys_toggle_.onClick = [this]()  { 
+	hotkeys_toggle_.onClick = [this]()  {
 											FxController::getInstance().enableHotkeys(!hotkeys_toggle_.getToggleState());
 											bool enabled = FxModel::getModel().getHotkeySupport();
 											for (auto& hotkey_label : hotkey_labels_)
@@ -401,7 +1040,7 @@ FxSettingsDialog::GeneralSettingsPane::GeneralSettingsPane() :
 
     hide_help_tips_toggle_.setToggleState(FxController::getInstance().isHelpTooltipsHidden(), NotificationType::dontSendNotification);
     hide_help_tips_toggle_.onClick = [this]() { FxController::getInstance().setHelpTooltipsHidden(hide_help_tips_toggle_.getToggleState()); };
-	
+
 	hide_notifications_toggle_.setToggleState(FxController::getInstance().isNotificationsHidden(), NotificationType::dontSendNotification);
 	hide_notifications_toggle_.onClick = [this]() { FxController::getInstance().setNotificationsHidden(hide_notifications_toggle_.getToggleState()); };
 
@@ -416,7 +1055,7 @@ FxSettingsDialog::GeneralSettingsPane::GeneralSettingsPane() :
 	{
 		addAndMakeVisible(&launch_toggle_);
 	}
-	
+
 	addAndMakeVisible(&hide_help_tips_toggle_);
 	addAndMakeVisible(&hide_notifications_toggle_);
 	if (FxController::canSupportGpuRendering())
@@ -475,7 +1114,7 @@ void FxSettingsDialog::GeneralSettingsPane::paint(Graphics& g)
 
     setText();
 
-	SettingsPane::paint(g);    
+	SettingsPane::paint(g);
 }
 
 void FxSettingsDialog::GeneralSettingsPane::setText()
@@ -512,62 +1151,84 @@ void FxSettingsDialog::GeneralSettingsPane::onGpuRenderToggled()
 		TRANS("Restart now"), TRANS("Later"));
 }
 
-FxSettingsDialog::HelpSettingsPane::HelpSettingsPane() : SettingsPane("Help"), auto_updates_toggle_(TRANS("Automatic updates"))
-{	
-	version_title_.setColour(Label::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	version_title_.setJustificationType(Justification::centredLeft);
-	version_text_.setJustificationType(Justification::centredLeft);	
-	support_title_.setColour(Label::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	support_title_.setJustificationType(Justification::centredLeft);	
-	maintenance_title_.setColour(Label::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	maintenance_title_.setJustificationType(Justification::centredLeft);
+//==============================================================================
+FxSettingsDialog::AboutSettingsPane::AboutSettingsPane() : SettingsPane("About"), auto_updates_toggle_(TRANS("Automatic updates"))
+{
+	setFocusContainerType(FocusContainerType::keyboardFocusContainer);
 
+	styleSectionTitle(version_title_);
+	version_text_.setColour(Label::ColourIds::textColourId, Colour(FXCOLOR(DefaultText)).withAlpha(1.0f));
+	version_text_.setJustificationType(Justification::centredLeft);
 	changelog_link_.setURL(URL(L"https://www.fxsound.com/changelog"));
 	changelog_link_.setJustificationType(Justification::topLeft);
-	quicktour_link_.setJustificationType(Justification::topLeft);
-	submitlogs_link_.setJustificationType(Justification::topLeft);
+
+	styleSectionTitle(support_title_);
 	helpcenter_link_.setURL(URL(L"https://www.fxsound.com/learning-center"));
 	helpcenter_link_.setJustificationType(Justification::topLeft);
-    feedback_link_.setURL(URL("https://james722808.typeform.com/to/QfEP5QrP"));
-	feedback_link_.setJustificationType(Justification::topLeft);
 
-	auto_updates_toggle_.setMouseCursor(MouseCursor::PointingHandCursor);
+	styleSectionTitle(updates_title_);
+	styleToggle(auto_updates_toggle_);
 	auto_updates_toggle_.setToggleState(FxController::getInstance().getAutoUpdates(), NotificationType::dontSendNotification);
-	auto_updates_toggle_.setColour(ToggleButton::ColourIds::tickColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-	auto_updates_toggle_.setColour(ToggleButton::ColourIds::textColourId, getLookAndFeel().findColour(TextButton::textColourOnId));
-
 	auto_updates_toggle_.onClick = [this]() {
 		FxController::getInstance().setAutoUpdates(auto_updates_toggle_.getToggleState());
+	};
+	styleSecondaryButton(check_updates_button_);
+	check_updates_button_.onClick = []() {
+		ChildProcess child_process;
+		child_process.start("updater.exe /checknow");
+	};
+
+	styleSectionTitle(donate_title_);
+	styleHint(donate_text_);
+	stylePrimaryButton(donate_button_);
+	donate_button_.onClick = []() {
+		URL url("https://www.paypal.com/donate/?hosted_button_id=JVNQGYXCQ2GPG");
+		url.launchInDefaultBrowser();
 	};
 
     setText();
 
 	addAndMakeVisible(version_title_);
 	addAndMakeVisible(version_text_);
-	addAndMakeVisible(support_title_);
-	addAndMakeVisible(maintenance_title_);
 	addAndMakeVisible(changelog_link_);
-	addChildComponent(quicktour_link_);
-	addChildComponent(submitlogs_link_);
+	addAndMakeVisible(support_title_);
 	addAndMakeVisible(helpcenter_link_);
+	addAndMakeVisible(updates_title_);
 	addAndMakeVisible(auto_updates_toggle_);
+	addAndMakeVisible(check_updates_button_);
+	addAndMakeVisible(donate_title_);
+	addAndMakeVisible(donate_text_);
+	addAndMakeVisible(donate_button_);
 }
 
-void FxSettingsDialog::HelpSettingsPane::resized()
+void FxSettingsDialog::AboutSettingsPane::resized()
 {
-	auto bounds = getLocalBounds().withLeft(X_MARGIN).withTop(Y_MARGIN).withHeight(TITLE_HEIGHT);
-	title_.setBounds(bounds);
+	title_.setBounds(getLocalBounds().withLeft(X_MARGIN).withTop(Y_MARGIN).withHeight(TITLE_HEIGHT));
 
-	version_title_.setBounds(X_MARGIN, TEXT_Y, getWidth()-X_MARGIN, TITLE_HEIGHT);
-	version_text_.setBounds(X_MARGIN, version_title_.getBottom()+10, getWidth()-X_MARGIN, TEXT_HEIGHT);
-	changelog_link_.setBounds(X_MARGIN+5, version_text_.getBottom()+10, getWidth()-X_MARGIN, HYPERLINK_HEIGHT);
-	support_title_.setBounds(X_MARGIN, changelog_link_.getBottom()+20, getWidth()-X_MARGIN, TITLE_HEIGHT);
-	helpcenter_link_.setBounds(X_MARGIN+5, support_title_.getBottom()+10, getWidth()-X_MARGIN, HYPERLINK_HEIGHT);
-	maintenance_title_.setBounds(X_MARGIN, helpcenter_link_.getBottom()+20, getWidth()-X_MARGIN, TITLE_HEIGHT);
-	auto_updates_toggle_.setBounds(X_MARGIN + 5, maintenance_title_.getBottom() + 10, BUTTON_WIDTH, TOGGLE_BUTTON_HEIGHT);
+	auto width = getWidth() - X_MARGIN * 2 - 10;
+	auto y = CONTENT_Y;
+
+	version_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	version_text_.setBounds(X_MARGIN, version_title_.getBottom() + 2, width, TEXT_HEIGHT);
+	changelog_link_.setBounds(X_MARGIN + 5, version_text_.getBottom() + 4, width, HYPERLINK_HEIGHT);
+	y = changelog_link_.getBottom() + SECTION_GAP;
+
+	support_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	helpcenter_link_.setBounds(X_MARGIN + 5, support_title_.getBottom() + 4, width, HYPERLINK_HEIGHT);
+	y = helpcenter_link_.getBottom() + SECTION_GAP;
+
+	updates_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	auto_updates_toggle_.setBounds(X_MARGIN, updates_title_.getBottom() + 2, width, TOGGLE_BUTTON_HEIGHT);
+	auto button_width = jmax(170, check_updates_button_.getBestWidthForHeight(BUTTON_HEIGHT) + 24);
+	check_updates_button_.setBounds(X_MARGIN, auto_updates_toggle_.getBottom() + 6, button_width, BUTTON_HEIGHT);
+	y = check_updates_button_.getBottom() + SECTION_GAP;
+
+	donate_title_.setBounds(X_MARGIN, y, width, SECTION_TITLE_HEIGHT);
+	donate_text_.setBounds(X_MARGIN, donate_title_.getBottom() + 2, width, TEXT_HEIGHT * 2);
+	donate_button_.setBounds(X_MARGIN, donate_text_.getBottom() + 6, button_width, BUTTON_HEIGHT);
 }
 
-void FxSettingsDialog::HelpSettingsPane::paint(Graphics& g)
+void FxSettingsDialog::AboutSettingsPane::paint(Graphics& g)
 {
 	g.fillAll(getLookAndFeel().findColour(ResizableWindow::backgroundColourId));
 
@@ -576,26 +1237,29 @@ void FxSettingsDialog::HelpSettingsPane::paint(Graphics& g)
 	SettingsPane::paint(g);
 }
 
-void FxSettingsDialog::HelpSettingsPane::setText()
+void FxSettingsDialog::AboutSettingsPane::setText()
 {
     auto& theme = dynamic_cast<FxTheme&>(LookAndFeel::getDefaultLookAndFeel());
 
-    version_title_.setText(TRANS("Version"), NotificationType::dontSendNotification);
-    version_title_.setFont(theme.getNormalFont());
-    
-    version_text_.setText(L"v" + JUCEApplication::getInstance()->getApplicationVersion(), NotificationType::dontSendNotification);
-    version_text_.setFont(theme.getSmallFont());
-    
-    support_title_.setText(TRANS("Support"), NotificationType::dontSendNotification);
-    support_title_.setFont(theme.getNormalFont());
-    
-    maintenance_title_.setText(TRANS("Maintenance"), NotificationType::dontSendNotification);
-    maintenance_title_.setFont(theme.getNormalFont());
+	for (auto* label : { &version_title_, &support_title_, &updates_title_, &donate_title_ })
+	{
+		label->setFont(theme.getNormalFont());
+	}
+	version_text_.setFont(theme.getSmallFont());
+	donate_text_.setFont(theme.getSmallFont());
 
-    changelog_link_.setButtonText(TRANS("Changelog"));    
-    quicktour_link_.setButtonText(TRANS("Quick tour"));    
-    submitlogs_link_.setButtonText(TRANS("Submit debug logs"));    
-    helpcenter_link_.setButtonText(TRANS("Help center"));        
-    feedback_link_.setButtonText(TRANS("Feedback"));
-	auto_updates_toggle_.setButtonText(TRANS("Automatic updates"));;
+    version_title_.setText(TRANS("Version"), NotificationType::dontSendNotification);
+    version_text_.setText(L"v" + JUCEApplication::getInstance()->getApplicationVersion(), NotificationType::dontSendNotification);
+    changelog_link_.setButtonText(TRANS("Changelog"));
+
+    support_title_.setText(TRANS("Support"), NotificationType::dontSendNotification);
+    helpcenter_link_.setButtonText(TRANS("Help center"));
+
+	updates_title_.setText(TRANS("Updates"), NotificationType::dontSendNotification);
+	auto_updates_toggle_.setButtonText(TRANS("Automatic updates"));
+	check_updates_button_.setButtonText(TRANS("Check for updates"));
+
+	donate_title_.setText(TRANS("Support FxSound"), NotificationType::dontSendNotification);
+	donate_text_.setText(TRANS("FxSound is free. Donations help keep it free and in development."), NotificationType::dontSendNotification);
+	donate_button_.setButtonText(TRANS("Donate"));
 }

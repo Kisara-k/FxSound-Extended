@@ -14,7 +14,8 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 | Id | Goal | Covers | Status | Detailed plan |
 |---|---|---|---|---|
 | M1 | Build and run the app from this checkout | R1, R2, R5, AC1, AC2, AC5 | active | none (tasks below) |
-| M2 | First fork feature or upstream contribution | R3, R4, AC3, AC4 | planned | none yet |
+| M2 | Settings window: gear button, reorganized pages, accent colour | R6 to R9, AC7 to AC10 | active | none (tasks below) |
+| M3 | First upstream contribution | R4, AC4 | planned | none yet |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
 
@@ -26,12 +27,18 @@ Status: `planned`, `active`, `done`. Each milestone leaves the repository workin
 - [x] T4 Restore tracked build output and record commands - needs: T3; done when: AC5 holds and AGENTS.md lists only verified commands; verify: `git status --short`
 - [ ] T5 Run the built app - needs: T3; done when: AC2 passes; verify: manual steps in [DEVELOPMENT.md](DEVELOPMENT.md)
 
+## Milestone M2 (branch `feat/settings-panel`)
+- [x] T6 Accent recolouring in `FxTheme` (palette and SVG text) plus controller setting `accent_colour` - needs: -; done when: setting an accent recolours palette and icons; verify: build, screenshot
+- [ ] T7 Settings dialog (built and screenshotted; open: AC8 with a modified user preset and with power off) pages Presets, Audio, Appearance, General, About; async content rebuild on theme, accent or language change - needs: T6; done when: AC8, AC9; verify: build, run, screenshots
+- [x] T8 Title bar: gear replaces menu and donate; Alt+Enter and help tip point to settings; tray opens the same dialog - needs: T7; done when: AC7; verify: screenshot
+- [ ] T9 Verify AC7 to AC10, docs, merge to `main` - needs: T6, T7, T8; verify: Verify command, manual checks
+
 ## Checkpoints
 - C1 after T4: the app builds from a clean checkout and the working tree is clean. Commit and refresh
   [HANDOFF.md](HANDOFF.md) here.
 
 ## Parallel work and ownership
-Sequential.
+Sequential: M2 tasks share `FxSettingsDialog` and `FxTheme`.
 
 ## Open questions
 - None.

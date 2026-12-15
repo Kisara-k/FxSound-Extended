@@ -53,7 +53,7 @@ public:
 private:
     static constexpr int BUTTON_WIDTH = 24;
 
-    void showMenu();
+    void showSettings();
     void buttonClicked(Button* button) override;
     void mouseEnter(const MouseEvent&) override;
     void modelChanged(FxModel::Event model_event) override;
@@ -65,20 +65,17 @@ private:
 	FxLiteView lite_view_;
 	FxProView  pro_view_;
     FxPowerButton power_button_;
-    DrawableButton menu_button_;
     DrawableButton resize_button_;
     DrawableButton minimize_button_;
-    DrawableButton donate_button_;
+    DrawableButton settings_button_;
     BubbleMessageComponent help_bubble_;
 
-    std::unique_ptr<Drawable> menu_image_;
-    std::unique_ptr<Drawable> menu_hover_image_;
+    std::unique_ptr<Drawable> settings_image_;
+    std::unique_ptr<Drawable> settings_hover_image_;
     std::unique_ptr<Drawable> resize_image_;
     std::unique_ptr<Drawable> resize_hover_image_;
     std::unique_ptr<Drawable> minimize_image_;
     std::unique_ptr<Drawable> minimize_hover_image_;
-	std::unique_ptr<Drawable> donate_image_;
-	std::unique_ptr<Drawable> donate_hover_image_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FxMainWindow)
 };

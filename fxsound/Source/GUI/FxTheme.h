@@ -20,6 +20,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define FXTHEME_H
 
 #include <JuceHeader.h>
+#include <array>
+#include <string>
 
 //==============================================================================
 /*
@@ -99,8 +101,19 @@ public:
 	static const char* getImage(FxImage image);
 	static const int getImageSize(FxImage image);
 
+	// Accent colour (fork): transparentBlack means the theme's own accent.
+	// Only the accent's hue and saturation are used; brightness stays as each theme designed it.
+	static Colour getAccentColour();
+	static void setAccentColour(Colour accent);
+	// The main accent colour (FxColor::ImageButton) as it would look with the given accent in the current mode.
+	static Colour previewAccent(Colour accent);
+
 private:
 	void init();
+
+	static uint32 applyAccent(uint32 rgb, Colour accent, bool match_hue_only);
+	static bool isAccentColor(FxColor color);
+	static void rebuildAccentImages();
 
     TextLayout layoutTooltipText(const String& text, Colour colour) noexcept;
 
@@ -121,6 +134,8 @@ private:
 	static const char* theme_images_[FxThemeMode::NumModes][FxImage::NumImages];
 	static const int theme_image_sizes_[FxThemeMode::NumModes][FxImage::NumImages];
 	static FxThemeMode theme_mode_;
+	static Colour accent_colour_;
+	static std::array<std::string, FxImage::NumImages> accent_images_;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FxTheme)
 };

@@ -47,6 +47,13 @@ processes it. `JuceLibraryCode/` is committed, so Projucer is only needed to cha
 Settings in `HKCU\Software\DFX`; autostart in `HKCU\...\Run`; user presets as `.fac` files in the
 user's FxSound folder; built-in presets in `Factsoft\` next to the exe's working directory.
 
+## Settings window (fork)
+The title bar's gear button (and Alt+Enter, and the tray menu) opens one `FxSettingsDialog` (single
+instance). Pages: Presets (preset actions formerly in the menu, factory reset), Audio (output
+preference), Appearance (theme, accent colour, always on top), General, About (version, support,
+updates, donate). The dialog rebuilds its content asynchronously on a theme, accent or language
+change, so every control picks up the new colours.
+
 ## Cross-cutting concerns
 Real-time safety in `dsp/` and `audiopassthru/` (SPEC N1). No logging framework; diagnostics through
 `fxdiag`. The app runs per user and needs no elevation.
@@ -67,6 +74,7 @@ and PDB into `bin\x64\`, which is the working directory that holds the presets. 
 | D1 | Fork `main` = upstream plus fork-only files; history not rewritten; PRs from `upstream/main` branches. | owner | accepted | 2026-12-15-fork-main-tracks-upstream-plus-workspace-docs-on |
 | D2 | Local checkout is a blob-less partial clone. | owner | accepted | 2026-12-15-local-clone-is-a-blob-less-partial-clone |
 | D3 | Upstream `CLAUDE.md` kept unchanged except an `@AGENTS.md` import; only `AGENTS.md` meets the 500-token budget. | agent | accepted | 2026-12-15-upstream-claude-md-over-budget |
+| D5 | Accent colour applied centrally in `FxTheme` by hue rotation of palette entries and SVG icon text; setting `accent_colour`. | agent | accepted | 2026-12-15-accent-hue-rotation |
 | D4 | JUCE 9.0.5 from the shared download cache, added to the include path by `fxsound/Project/Directory.Build.props`. | owner | accepted | 2026-12-15-juce-in-shared-cache |
 
 ## Risks and open questions
