@@ -379,3 +379,6 @@ build/
 coverage/
 design/references/
 tmp/
+
+# Local shortcut to the latest build (workspace convention)
+/*.lnk

@@ -31,8 +31,10 @@ Prerequisites for the Build command (SPEC AC1):
 - Visual Studio with the "Desktop development with C++" workload and a Windows 10/11 SDK. The projects
   name toolset v145 (Visual Studio 2026); with only Visual Studio 2022, the Build command overrides it
   to v143.
-- JUCE 9.0.5 at `C:\JUCE\modules` (path fixed in `FxSound_App.vcxproj`). Fetch it as described in
-  [../data-manifest.toml](../data-manifest.toml) and link `C:\JUCE` to it.
+- JUCE 9.0.5 in `%AGENTIC_SHARED_DATA%\Cache\Downloads\JUCE-9.0.5`, fetched as in
+  [../data-manifest.toml](../data-manifest.toml). The fork-only `fxsound\Project\Directory.Build.props`
+  adds its `modules` folder to the include path; set `JUCE_MODULES_DIR` to use another copy. Upstream's
+  `C:\JUCE\modules` still wins when it exists, so keep any JUCE there at 9.0.5 or remove it.
 - The `Resources` submodule: `git submodule update --init` (language strings embedded at build time).
 - FxSound installed from the official installer, which provides the driver (service `FXVAD`).
 

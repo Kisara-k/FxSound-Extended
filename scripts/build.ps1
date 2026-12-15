@@ -3,7 +3,7 @@
   Builds fxsound/Project/FxSound.sln with MSBuild (fork-only helper).
 .DESCRIPTION
   Finds MSBuild with vswhere, uses the projects' toolset v145 when installed and falls back to v143
-  (Visual Studio 2022) otherwise, then restores the tracked bin/ files the post-build step overwrites.
+  (Visual Studio 2022) otherwise, then restores the tracked bin/ PDB the post-build step overwrites.
   Prerequisites: docs/DEVELOPMENT.md.
 #>
 param(
@@ -23,11 +23,17 @@ if (-not $msbuild) { throw 'MSBuild not found.' }
 if ($Toolset -eq 'auto') {
     $vsPath = & $vswhere -latest -prerelease -property installationPath
     $platformDir = if ($Platform -eq 'Win32') { 'Win32' } else { $Platform }
-    $toolsets = Get-ChildItem -Directory -ErrorAction SilentlyContinue `
-        (Join-Path $vsPath "MSBuild\Microsoft\VC\*\Platforms\$platformDir\PlatformToolsets") | ForEach-Object Name
+    $toolsets = Resolve-Path -ErrorAction SilentlyContinue `
+        (Join-Path $vsPath "MSBuild\Microsoft\VC\*\Platforms\$platformDir\PlatformToolsets") |
+        ForEach-Object { Get-ChildItem -Directory $_ } | ForEach-Object Name
     $Toolset = if ($toolsets -contains 'v145') { 'v145' } elseif ($toolsets -contains 'v143') { 'v143' } else { throw "No v145 or v143 toolset for $Platform." }
 }
-if (-not (Test-Path 'C:\JUCE\modules\juce_core')) { throw 'JUCE not found at C:\JUCE\modules: see data-manifest.toml.' }
+# Same lookup order as fxsound/Project/Directory.Build.props.
+$juceCandidates = @('C:\JUCE\modules', $env:JUCE_MODULES_DIR,
+    $(if ($env:AGENTIC_SHARED_DATA) { Join-Path $env:AGENTIC_SHARED_DATA 'Cache\Downloads\JUCE-9.0.5\modules' }))
+$juce = $juceCandidates | Where-Object { $_ -and (Test-Path (Join-Path $_ 'juce_core')) } | Select-Object -First 1
+if (-not $juce) { throw 'JUCE 9.0.5 modules not found: see data-manifest.toml.' }
+Write-Host "JUCE modules: $juce"
 if (-not (Test-Path (Join-Path $root 'Resources\Strings'))) { throw 'Resources submodule missing: run git submodule update --init.' }
 
 Write-Host "MSBuild: $msbuild"

@@ -51,7 +51,7 @@ S1 to S3. Independent check: the checks of the area changed, plus AC1 and AC3.
 ## Constraints
 - Windows 10/11 x64 with the FxSound driver installed (service `FXVAD`); the driver is not built here.
 - License AGPL v3.0 (FxSound and JUCE).
-- JUCE 9.0.5 sources at `C:\JUCE\modules`, a path fixed in the committed Visual Studio projects.
+- JUCE 9.0.5; the committed projects expect `C:\JUCE\modules`, which the fork redirects (ARCHITECTURE D4).
 - The commit history is not rewritten (see the fork decision in [history/](history/INDEX.md)).
 
 ## Out of scope
@@ -60,7 +60,7 @@ S1 to S3. Independent check: the checks of the area changed, plus AC1 and AC3.
 - Publishing releases.
 
 ## Acceptance criteria
-- [ ] AC1 (R1): Given the prerequisites in [DEVELOPMENT.md](DEVELOPMENT.md), when the Build command in
+- [x] AC1 (R1): Given the prerequisites in [DEVELOPMENT.md](DEVELOPMENT.md), when the Build command in
   `AGENTS.md` runs, then it exits 0 and `fxsound\Project\x64\Release\App\FxSound.exe` exists.
   Check: the Build command.
 - [ ] AC2 (R2): Given AC1 and the installed FxSound closed, when the built exe is launched from
@@ -70,7 +70,7 @@ S1 to S3. Independent check: the checks of the area changed, plus AC1 and AC3.
   features. Check: that command after `git fetch upstream`.
 - [ ] AC4 (R4): For a PR branch, `git diff --name-only upstream/main <branch>` contains none of the
   fork-only paths listed in [ARCHITECTURE.md](ARCHITECTURE.md). Check: that command.
-- [ ] AC5 (R5): After a build, `git status --short` shows no change to tracked files under `bin/` or
+- [x] AC5 (R5): After a build, `git status --short` shows no change to tracked files under `bin/` or
   `release/` once restored per [DEVELOPMENT.md](DEVELOPMENT.md), and no commit adds such files.
   Check: `git status --short`, review of `git diff --stat upstream/main main`.
 - [x] AC6 (N2): `node tests/spot-values.js` in `web/dsp-tutorial` reports all spot checks passed.

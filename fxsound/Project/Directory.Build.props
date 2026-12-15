@@ -1,0 +1,19 @@
+<!--
+  Fork-only (Kisara-k/FxSound-Extended): lets FxSound_App find JUCE outside C:\JUCE.
+  MSBuild imports this file automatically for projects in this folder. The JUCE source entries in
+  FxSound_App.vcxproj are browse-only (ExcludedFromBuild); compilation reaches JUCE through the
+  include path, which ends with %(AdditionalIncludeDirectories) and so picks up the value below.
+  Order: C:\JUCE\modules (from the project) wins when it exists, then JUCE_MODULES_DIR, then the
+  workspace download cache. See docs/DEVELOPMENT.md and data-manifest.toml.
+-->
+<Project>
+  <PropertyGroup>
+    <JuceModulesDir Condition="'$(JuceModulesDir)' == '' and '$(JUCE_MODULES_DIR)' != ''">$(JUCE_MODULES_DIR)</JuceModulesDir>
+    <JuceModulesDir Condition="'$(JuceModulesDir)' == '' and '$(AGENTIC_SHARED_DATA)' != ''">$(AGENTIC_SHARED_DATA)\Cache\Downloads\JUCE-9.0.5\modules</JuceModulesDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(JuceModulesDir)' != ''">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(JuceModulesDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>

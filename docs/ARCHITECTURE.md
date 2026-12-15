@@ -10,7 +10,7 @@ Status: implemented (upstream code); fork additions none yet
 Inside: the FxSound app and its libraries, the diagnostic tool, the MCP server and the DSP tutorial,
 as in upstream `fxsound2/fxsound-app`. Outside: the FxSound Audio Enhancer virtual audio driver
 (installed by the FxSound installer, service `FXVAD`), Windows audio endpoints, the JUCE framework
-(`C:\JUCE\modules`) and the `Resources` submodule (`fxsound2/Resources`, language strings).
+(9.0.5, found through the include path; see D4) and the `Resources` submodule (`fxsound2/Resources`, language strings).
 
 ## Overview
 A C++20 Windows app built with Visual Studio from a Projucer-generated solution. The JUCE GUI links
@@ -28,7 +28,7 @@ processes it. `JuceLibraryCode/` is committed, so Projucer is only needed to cha
 | DSP tutorial | Static web page with a JS port of the DSP; published to GitHub Pages. | `web/dsp-tutorial/` |
 | Installer | Installer helper DLL, driver and prebuilt app binaries. Not built here. | `Installer/` |
 | Prebuilt output | Committed presets (`Factsoft/*.fac`), `fxdiag.exe`, PDBs, installers. | `bin/`, `release/` |
-| Workspace docs (fork-only) | `AGENTS.md`, `docs/` workspace documents, `.claude/`, `.template-sync.json`, `data-manifest.toml`, `scripts/`. | root, `docs/`, `scripts/` |
+| Workspace docs (fork-only) | `AGENTS.md`, `docs/` workspace documents, `.claude/`, `.template-sync.json`, `data-manifest.toml`, `scripts/`, `fxsound/Project/Directory.Build.props`. | root, `docs/`, `scripts/` |
 
 ## Dependencies
 - `FxSound_App -> audiopassthru, DfxDsp, JUCE`; `audiopassthru -> FXVAD driver` (only place the driver is touched).
@@ -67,9 +67,10 @@ and PDB into `bin\x64\`, which is the working directory that holds the presets. 
 | D1 | Fork `main` = upstream plus fork-only files; history not rewritten; PRs from `upstream/main` branches. | owner | accepted | 2026-12-15-fork-main-tracks-upstream-plus-workspace-docs-on |
 | D2 | Local checkout is a blob-less partial clone. | owner | accepted | 2026-12-15-local-clone-is-a-blob-less-partial-clone |
 | D3 | Upstream `CLAUDE.md` kept unchanged except an `@AGENTS.md` import; only `AGENTS.md` meets the 500-token budget. | agent | accepted | 2026-12-15-upstream-claude-md-over-budget |
+| D4 | JUCE 9.0.5 from the shared download cache, added to the include path by `fxsound/Project/Directory.Build.props`. | owner | accepted | 2026-12-15-juce-in-shared-cache |
 
 ## Risks and open questions
-- The committed projects require toolset v145 (Visual Studio 2026) and a JUCE checkout at a fixed
+- The committed projects require toolset v145 (Visual Studio 2026) and name JUCE at a fixed
   path; building with another toolset is an override, not upstream's configuration.
 - Building rewrites the tracked `bin\<arch>\FxSound.pdb`, which must not be committed (SPEC R5).
 - The root `CLAUDE.md` is upstream's and partly stale (it names Visual Studio 2022 and JUCE 6.1.6).

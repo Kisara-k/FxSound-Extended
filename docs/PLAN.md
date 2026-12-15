@@ -20,10 +20,10 @@ Status: `planned`, `active`, `done`. Each milestone leaves the repository workin
 
 ## Current milestone: M1
 `needs` lists task ids that must finish first. Tick a task only after its check has passed.
-- [ ] T1 Fetch JUCE 9.0.5 and link `C:\JUCE` - needs: -; done when: `C:\JUCE\modules\juce_core` exists at the manifest revision; verify: `git -C C:\JUCE rev-parse HEAD`
-- [ ] T2 Initialize the `Resources` submodule - needs: -; done when: `Resources\Strings` holds the language files; verify: `git submodule status`
-- [ ] T3 x64 Release build - needs: T1, T2; done when: AC1 passes; verify: Build command in `AGENTS.md`
-- [ ] T4 Restore tracked build output and record commands - needs: T3; done when: AC5 holds and AGENTS.md lists only verified commands; verify: `git status --short`
+- [x] T1 Fetch JUCE 9.0.5 into the shared download cache - needs: -; done when: `juce_StandardHeader.h` says 9.0.5 and the zip hash matches the manifest; verify: `Get-FileHash`
+- [x] T2 Initialize the `Resources` submodule - needs: -; done when: `Resources\Strings` holds the language files; verify: `git submodule status`
+- [x] T3 x64 Release build - needs: T1, T2; done when: AC1 passes; verify: Build command in `AGENTS.md`
+- [x] T4 Restore tracked build output and record commands - needs: T3; done when: AC5 holds and AGENTS.md lists only verified commands; verify: `git status --short`
 - [ ] T5 Run the built app - needs: T3; done when: AC2 passes; verify: manual steps in [DEVELOPMENT.md](DEVELOPMENT.md)
 
 ## Checkpoints
