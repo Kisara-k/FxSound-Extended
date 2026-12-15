@@ -33,6 +33,7 @@ FxProView::FxProView() : tool_tip_(this), preset_grid_(TRANS("Preset List")), ou
 	addAndMakeVisible(preset_grid_);
 	addAndMakeVisible(output_grid_);
 	output_grid_.addMouseListener(this, true);
+	output_grid_.setColumns(2);
 
 	preset_grid_.onSelect = [](int index) { FxController::getInstance().setPreset(index); };
 	preset_grid_.onUndo = [](int index) { FxController::getInstance().undoPreset(index); };
@@ -51,7 +52,7 @@ FxProView::FxProView() : tool_tip_(this), preset_grid_(TRANS("Preset List")), ou
     tool_tip_.setOpaque(false);
 
 	setOpaque(false);
-	setSize(WIDTH, HEIGHT);
+	setSize(WIDTH, getDesiredHeight());
 }
 
 void FxProView::startVisualizer()
@@ -77,7 +78,7 @@ void FxProView::update()
     }
 
 	visualizer_.setVisible(true);
-	setSize(WIDTH, HEIGHT + 20);
+	setSize(WIDTH, getDesiredHeight());
 	// -------------------------- Values always visible since version 2.0 (otherwise they do not appear on touch screens)
 	equalizer_.showValues(true);
 	audio_controls_.showValues(true);
@@ -90,8 +91,9 @@ void FxProView::setLookAndFeel()
 
 void FxProView::resized()
 {
-    preset_grid_.setBounds(PRESET_GRID_X, GRID_Y, PRESET_GRID_WIDTH, GRID_HEIGHT);
-    output_grid_.setBounds(OUTPUT_GRID_X, GRID_Y, OUTPUT_GRID_WIDTH, GRID_HEIGHT);
+    preset_grid_.setBounds(PRESET_GRID_X, GRID_Y, PRESET_GRID_WIDTH, getGridHeight());
+    output_grid_.setBounds(OUTPUT_GRID_X, GRID_Y, OUTPUT_GRID_WIDTH, getGridHeight());
+    auto audio_y = preset_grid_.getBottom() + 16;
 
     // Hidden, but the device error notification is placed below the endpoint list's bounds
     preset_list_.setBounds(preset_grid_.getBounds());
@@ -106,8 +108,8 @@ void FxProView::resized()
 
     auto bounds = getLocalBounds();
 
-	audio_controls_.setBounds(audio_controls_.getBounds().withX(AUDIO_X).withY(AUDIO_Y+visualizer_offset));
-	equalizer_.setBounds(equalizer_.getBounds().withX(audio_controls_.getRight() + 16).withY(AUDIO_Y+visualizer_offset));
+	audio_controls_.setBounds(audio_controls_.getBounds().withX(AUDIO_X).withY(audio_y+visualizer_offset));
+	equalizer_.setBounds(equalizer_.getBounds().withX(audio_controls_.getRight() + 16).withY(audio_y+visualizer_offset));
 }
 
 void FxProView::paint(Graphics& g)
@@ -124,7 +126,7 @@ void FxProView::paint(Graphics& g)
 	g.fillAll();
 
 	g.setFillType(FillType(Colour(FXCOLOR(PanelBackground)).withAlpha(0.2f)));
-	g.fillRoundedRectangle(20.0f, 16.0f, 1000.0f, static_cast<float>(HEIGHT - 144 + visualizer_offset), 8.0f);
+	g.fillRoundedRectangle(20.0f, 16.0f, 1000.0f, static_cast<float>(BASE_HEIGHT + getGridHeight() - 144 + visualizer_offset), 8.0f);
 
     auto enable_controls = FxModel::getModel().getPowerState();
 
@@ -184,6 +186,7 @@ void FxProView::updatePresetGrid()
 	}
 
 	preset_grid_.setTiles(tiles);
+	updateGridRows();
 }
 
 void FxProView::updateOutputGrid()
@@ -206,6 +209,36 @@ void FxProView::updateOutputGrid()
 	}
 
 	output_grid_.setTiles(tiles);
+	updateGridRows();
+}
+
+int FxProView::getGridHeight() const
+{
+	return FxTileGrid::heightForRows(grid_rows_);
+}
+
+int FxProView::getDesiredHeight() const
+{
+	return BASE_HEIGHT + getGridHeight() + (visualizer_.isVisible() ? 20 : 0);
+}
+
+void FxProView::updateGridRows()
+{
+	// Both grids share one height: the taller need wins, up to MAX_GRID_ROWS
+	auto rows = jlimit(1, MAX_GRID_ROWS, jmax(preset_grid_.getRowCount(PRESET_GRID_WIDTH), output_grid_.getRowCount(OUTPUT_GRID_WIDTH)));
+	if (rows == grid_rows_)
+	{
+		return;
+	}
+
+	grid_rows_ = rows;
+	setSize(WIDTH, getDesiredHeight());
+	resized();
+	repaint();
+	if (onHeightChanged)
+	{
+		onHeightChanged();
+	}
 }
 
 void FxProView::mouseEnter(const MouseEvent& mouse_event)

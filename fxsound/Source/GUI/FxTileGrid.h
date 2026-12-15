@@ -42,6 +42,9 @@ public:
 	~FxTileGrid() override = default;
 
 	void setTiles(const Array<Tile>& tiles);
+	void setColumns(int columns);
+	int getRowCount(int width) const; // Rows the tiles need at this grid width
+	static int heightForRows(int rows) { return rows * TILE_HEIGHT + jmax(0, rows - 1) * GAP; } // 0: tiles as wide as their text, wrapping; n: n equal columns
 	void scrollToSelected();
 
 	std::function<void(int id)> onSelect;
@@ -78,10 +81,12 @@ private:
 	};
 
 	void layoutTiles();
+	int flowTiles(int width, bool apply) const; // Lays the tiles out (apply) or only measures; returns rows
 
 	Viewport viewport_;
 	Component content_;
 	OwnedArray<TileButton> tiles_;
+	int columns_ = 0;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FxTileGrid)
 };

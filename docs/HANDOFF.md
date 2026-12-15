@@ -12,8 +12,9 @@ previous conversation. Overwrite it at each handoff (git keeps earlier versions)
 go to `docs/history/`, not here.
 
 ## Goal
-Milestone M2 in [PLAN.md](PLAN.md): gear button, reorganized settings window, accent colour. Built,
-merged to `main`; only manual check AC8 is open. M1 still has T5 (audible power toggle, AC2).
+Milestone M4 in [PLAN.md](PLAN.md): compact title bar, preset and device tiles, hidden and unlimited
+presets. Built, merged to `main`; open: the manual checks listed under Next steps. M2 still needs AC8
+and M1 still needs AC2 (both manual).
 
 ## Constraints
 - Requirements and criteria are in [SPEC.md](SPEC.md); design in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -21,28 +22,23 @@ merged to `main`; only manual check AC8 is open. M1 still has T5 (audible power 
 - Windows 7 build and checks are out of scope unless the owner asks.
 
 ## State
-- [verified] x64 Release builds (`scripts\build.ps1`, 0 errors, only the 4 upstream warnings) and
-  `scripts\verify.ps1` passes (Go tests skipped, Go absent).
-- [verified] AC7: title bar shows logo only on the left; gear, power, resize, minimize, close on the
-  right; the gear opens settings (screenshot). Alt+Enter not exercised.
-- [verified] Settings pages Presets, Audio, Appearance, General, About render; Presets enables only
-  Undo for a modified built-in preset; disabled Save and Rename are dimmed.
-- [verified] AC9: About shows Check for updates and Donate (buttons not clicked: they launch
-  `updater.exe` and the browser).
-- [verified] AC10: Blue accent recolours main window and dialog in Dark and Light, and persists
-  across a restart; reset to Theme default afterwards.
-- [verified] Custom swatch opens the colour picker inside the dialog. [unverified] Picking a colour
-  in it (needs foreground input).
-- [unverified] AC8 with a modified user preset and with power off (manual).
-- [unverified] AC2 audible check (manual).
+- [verified] Build and `scripts\verify.ps1` pass (Go tests skipped, Go absent; the exe copy step fails
+  while FxSound runs, so quit it before building to refresh `bin\x64`).
+- [verified] Title bar 42 px, dimmed smaller logo, smaller icons, no separator (dark theme screenshot).
+- [verified] Preset tiles and two-column device tiles; clicking a tile selects it; a modified preset
+  keeps its undo icon after switching away; grids grow to the rows needed (3 with 12 presets) and
+  shrink when presets are hidden; the window refits.
+- [verified] Settings Presets list: Hide and Show update the tiles and the row tags; hidden state
+  survives a restart. All presets were shown again afterwards.
+- [verified] AC13: no preset-count limit left in the source.
+- [unverified] Light theme title bar; undo on a non-selected preset; selecting several rows with the
+  mouse; Delete of several own presets; tray menu without hidden presets; next/previous shortcuts.
 
 ## Done since last handoff
-- `FxTheme` accent: hue rotation of the accent palette entries and SVG colours (history D5);
-  stored in setting `accent_colour` (RRGGBB, empty for default).
-- `FxSettingsDialog` rewritten: single instance via `FxSettingsDialog::show()`, pages Presets,
-  Audio, Appearance, General, About; rebuilds itself on theme or language change.
-- `FxMainWindow`: hamburger menu, donate button and `showMenu` removed; gear `settings_button_`;
-  tray Settings item uses the same dialog.
+- `FxTileGrid` (new file, registered in both vcxproj, filters and .jucer files).
+- `FxModel::Preset::hidden`, setting `hidden_presets`; `FxController::undoPreset(int)`,
+  `deletePresets`, `setPresetsHidden`, `loadPresetAfterReload` (fixes a wrong-preset auto-save after
+  the list reloads).
 
 ## In progress
 - Nothing.
@@ -51,9 +47,8 @@ merged to `main`; only manual check AC8 is open. M1 still has T5 (audible power 
 - Branch `main`, tracking `origin/main`; `upstream` remote is fxsound2/fxsound-app.
 
 ## Next steps
-1. AC8: on a user preset, change a slider and check Save changes, Save new, Undo, Delete; turn power
-   off and check they disable. Then tick T7, T9 and close M2.
-2. T5: confirm the audible power toggle (AC2), close M1.
+1. Manual checks above (M4), then tick AC11, AC12, AC14 and close M4.
+2. AC8 (M2) and AC2 (M1).
 
 ## Blockers and open questions
 - None.

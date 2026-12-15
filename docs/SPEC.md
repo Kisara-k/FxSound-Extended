@@ -55,7 +55,7 @@ of own presets, and hides the ones they never use. Independent check: AC11 to AC
 | R8 | P2 | Donate and Check for updates must be in the settings window's About page. | S5 |
 | R9 | P2 | The user must be able to choose an accent colour (theme default, a set of presets, or a custom colour) that applies to controls, icons and the visualizer in both themes and persists across restarts. | S5 |
 | R10 | P2 | The title bar must be compact: lower than before, smaller and subdued logo (darker in the dark theme, lighter in the light theme), smaller icons, and no line under it. | S6 |
-| R11 | P2 | The Pro view must show presets and output devices as always-visible selectable tile grids instead of dropdowns; every preset with unsaved changes shows its own undo control, which works whether or not that preset is selected. | S6 |
+| R11 | P2 | The Pro view must show presets and output devices as always-visible selectable tile grids instead of dropdowns (devices in two columns); the grids take as many rows as needed up to four, then scroll; every preset with unsaved changes shows its own undo control, which works whether or not that preset is selected. | S6 |
 | R12 | P2 | There must be no limit on the number of the user's own presets. | S6 |
 | R13 | P2 | The settings Presets page must list all presets with multiple selection; selected presets can be hidden and shown again, and selected own presets deleted. Hidden presets are left out of the main window, the tray menu and the next/previous preset shortcuts (the selected preset always stays listed), and stay hidden after a restart and a rename. | S6 |
 
@@ -109,7 +109,7 @@ of own presets, and hides the ones they never use. Independent check: AC11 to AC
 - [ ] AC12 (R11): In the Pro view, clicking a preset or device tile selects it; with two presets
   modified, both show an undo control and undoing the non-selected one clears only its changes.
   Check: run the app and screenshot.
-- [ ] AC13 (R12): Saving a new preset is never refused for reaching a count. Check: code search finds
+- [x] AC13 (R12): Saving a new preset is never refused for reaching a count. Check: code search finds
   no preset-count limit, and Save new is enabled with a modified preset.
 - [ ] AC14 (R13): Hiding two presets from the settings list removes them from the main window tiles
   and the tray menu; showing them restores them; the hidden set survives a restart.

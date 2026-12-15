@@ -114,6 +114,13 @@ void FxMainWindow::showLiteView()
 
 void FxMainWindow::showProView()
 {
+	pro_view_.onHeightChanged = [this]() {
+		if (pro_view_.getParentComponent() == this)
+		{
+			setContent(&pro_view_); // Same content: refits the window to its new height
+		}
+	};
+
     pro_view_.update();
 	setContent(&pro_view_);
     setResizeImage();

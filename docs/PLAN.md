@@ -35,10 +35,10 @@ Status: `planned`, `active`, `done`. Each milestone leaves the repository workin
 - [ ] T9 Verify AC7 to AC10, docs, merge to `main` - needs: T6, T7, T8; verify: Verify command, manual checks
 
 ## Milestone M4 (branch `feat/preset-tiles`)
-- [ ] T10 Compact title bar: height, logo size and dimming, icon sizes, no separator - needs: -; done when: AC11; verify: screenshots
-- [ ] T11 Model and controller: hidden flag and setting, undo any preset, delete several, no limit, filtered tray and shortcuts - needs: -; done when: builds; verify: build
-- [ ] T12 `FxTileGrid` and Pro view tiles; Lite combo filtered - needs: T11; done when: AC12; verify: run, screenshots
-- [ ] T13 Settings Presets page: multi-select list with Hide, Show, Delete - needs: T11; done when: AC13, AC14; verify: run, screenshots, restart
+- [ ] T10 Compact title bar: height, logo size and dimming, icon sizes, no separator - needs: -; done when: AC11; verify: screenshots (dark verified; light open)
+- [x] T11 Model and controller: hidden flag and setting, undo any preset, delete several, no limit, filtered tray and shortcuts - needs: -; done when: builds; verify: build
+- [ ] T12 `FxTileGrid` and Pro view tiles, up to four rows; Lite combo filtered - needs: T11; done when: AC12; verify: run, screenshots (selection, growth and shrink verified; undo of a non-selected preset open)
+- [ ] T13 Settings Presets page: multi-select list with Hide, Show, Delete - needs: T11; done when: AC13, AC14; verify: run, screenshots, restart (hide, show, restart verified; mouse multi-select, Delete and tray menu open)
 
 ## Checkpoints
 - C1 after T4: the app builds from a clean checkout and the working tree is clean. Commit and refresh

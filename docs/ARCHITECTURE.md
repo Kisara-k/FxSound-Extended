@@ -56,8 +56,10 @@ change, so every control picks up the new colours.
 
 ## Preset and device tiles (fork)
 `FxTileGrid` (own file) is a scrollable, wrapping grid of selectable text tiles with an optional
-per-tile undo icon; `FxProView` uses one for presets and one for output devices in place of the two
-combo boxes (the Lite view keeps its combo boxes). `FxModel::Preset` carries a `hidden` flag that
+per-tile undo icon, laid out by text width or in fixed columns; `FxProView` uses one for presets and
+one (two columns) for output devices in place of the two combo boxes (the Lite view keeps its combo
+boxes). Both grids share one height, the rows the fuller one needs, from one to four, then they
+scroll; `FxProView::onHeightChanged` makes the main window refit. `FxModel::Preset` carries a `hidden` flag that
 `FxController` sets from the setting `hidden_presets` (preset names, newline separated) whenever the
 preset list loads, and keeps in step on rename, delete and reset. Every preset enumeration meant
 for quick selection (tiles, Lite combo, tray menu, next/previous shortcuts) skips hidden presets

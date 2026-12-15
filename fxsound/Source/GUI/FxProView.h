@@ -32,6 +32,8 @@ class FxProView  : public FxView
 {
 public:
     FxProView();
+
+	std::function<void()> onHeightChanged; // The grids grew or shrank: the window must refit
     ~FxProView() = default;
 
 	void startVisualizer();
@@ -43,15 +45,14 @@ public:
 
 private:
 	static constexpr int WIDTH = 1040;
-	static constexpr int GRID_HEIGHT = FxTileGrid::TILE_HEIGHT * 2 + FxTileGrid::GAP; // Two rows, then it scrolls
-	static constexpr int HEIGHT = 491 + GRID_HEIGHT - 40; // 40: height of the former dropdowns
+	static constexpr int MAX_GRID_ROWS = 4; // The grids grow to this many rows, then scroll
+	static constexpr int BASE_HEIGHT = 491 - 40; // Content height without the grids (40: the former dropdowns)
 	static constexpr int PRESET_GRID_X = 40;
-	static constexpr int PRESET_GRID_WIDTH = 650;
-	static constexpr int OUTPUT_GRID_X = 710;
-	static constexpr int OUTPUT_GRID_WIDTH = 290;
+	static constexpr int PRESET_GRID_WIDTH = 520;
+	static constexpr int OUTPUT_GRID_X = 580;
+	static constexpr int OUTPUT_GRID_WIDTH = 420; // Two columns of device names
 	static constexpr int GRID_Y = 32;
 	static constexpr int AUDIO_X = 40;
-	static constexpr int AUDIO_Y = GRID_Y + GRID_HEIGHT + 16;
 
 	void resized() override;
 	void paint(Graphics& g) override;
@@ -63,6 +64,11 @@ private:
 
 	void updatePresetGrid();
 	void updateOutputGrid();
+	void updateGridRows();
+	int getGridHeight() const;
+	int getDesiredHeight() const;
+
+	int grid_rows_ = 2;
 
 	FxAudioControls audio_controls_;
 	FxEqualizer equalizer_;

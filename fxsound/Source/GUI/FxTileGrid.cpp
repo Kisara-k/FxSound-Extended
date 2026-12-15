@@ -75,6 +75,12 @@ void FxTileGrid::setTiles(const Array<Tile>& tiles)
 	scrollToSelected();
 }
 
+void FxTileGrid::setColumns(int columns)
+{
+	columns_ = jmax(0, columns);
+	layoutTiles();
+}
+
 void FxTileGrid::scrollToSelected()
 {
 	for (auto* tile : tiles_)
@@ -112,6 +118,41 @@ void FxTileGrid::enablementChanged()
 	repaint();
 }
 
+int FxTileGrid::getRowCount(int width) const
+{
+	return flowTiles(width, false);
+}
+
+int FxTileGrid::flowTiles(int width, bool apply) const
+{
+	if (tiles_.isEmpty() || width <= 0)
+	{
+		return 0;
+	}
+
+	// Leave room for the scroll bar so tiles don't reflow when it appears
+	auto available = width - viewport_.getScrollBarThickness() - 2;
+	auto x = 0;
+	auto rows = 1;
+	auto column_width = columns_ > 0 ? (available - GAP * (columns_ - 1)) / columns_ : 0;
+	for (auto* tile : tiles_)
+	{
+		auto tile_width = columns_ > 0 ? column_width : jmin(tile->getPreferredWidth(), available);
+		if (x > 0 && x + tile_width > available)
+		{
+			x = 0;
+			rows++;
+		}
+		if (apply)
+		{
+			tile->setBounds(x, (rows - 1) * (TILE_HEIGHT + GAP), tile_width, TILE_HEIGHT);
+		}
+		x += tile_width + GAP;
+	}
+
+	return rows;
+}
+
 void FxTileGrid::layoutTiles()
 {
 	auto width = viewport_.getMaximumVisibleWidth();
@@ -120,23 +161,7 @@ void FxTileGrid::layoutTiles()
 		return;
 	}
 
-	// Leave room for the scroll bar so tiles don't reflow when it appears
-	auto available = width - viewport_.getScrollBarThickness() - 2;
-	auto x = 0;
-	auto y = 0;
-	for (auto* tile : tiles_)
-	{
-		auto tile_width = jmin(tile->getPreferredWidth(), available);
-		if (x > 0 && x + tile_width > available)
-		{
-			x = 0;
-			y += TILE_HEIGHT + GAP;
-		}
-		tile->setBounds(x, y, tile_width, TILE_HEIGHT);
-		x += tile_width + GAP;
-	}
-
-	auto height = tiles_.isEmpty() ? 0 : y + TILE_HEIGHT;
+	auto height = heightForRows(flowTiles(width, true));
 	content_.setSize(width, height);
 
 	// Only show the scroll bar when some tiles are out of view; the wheel scrolls either way
@@ -169,6 +194,7 @@ void FxTileGrid::TileButton::update(const Tile& tile)
 {
 	tile_ = tile;
 	setName(tile.text);
+	setTooltip(tile.text); // Full name when a fixed-width tile cuts it short
 	setTitle(tile.text + (tile.modified ? String(", ") + TRANS("modified") : String()));
 	setToggleState(tile.selected, NotificationType::dontSendNotification);
 	setEnabled(tile.available);
