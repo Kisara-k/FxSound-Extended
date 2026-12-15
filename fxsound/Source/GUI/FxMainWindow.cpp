@@ -22,7 +22,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "FxSettingsDialog.h"
 
 //==============================================================================
-FxMainWindow::FxMainWindow() : power_button_(L"powerButton"), resize_button_(L"resizeButton", DrawableButton::ButtonStyle::ImageFitted), settings_button_(L"settingsButton", DrawableButton::ButtonStyle::ImageFitted), minimize_button_(L"minimizeButton", DrawableButton::ButtonStyle::ImageFitted)
+FxMainWindow::FxMainWindow() : power_button_(L"powerButton"), resize_button_(L"resizeButton", DrawableButton::ButtonStyle::ImageFitted), settings_button_(L"settingsButton", DrawableButton::ButtonStyle::ImageFitted), device_preset_button_(L"devicePresetsButton", DrawableButton::ButtonStyle::ImageFitted), minimize_button_(L"minimizeButton", DrawableButton::ButtonStyle::ImageFitted)
 {
 	setName("FxSound");
 	setOpaque(false);
@@ -69,8 +69,14 @@ FxMainWindow::FxMainWindow() : power_button_(L"powerButton"), resize_button_(L"r
 	addToolbarButton(&minimize_button_);
 	addToolbarButton(&resize_button_);
 	addToolbarButton(&power_button_);
+	device_preset_button_.setMouseCursor(MouseCursor::PointingHandCursor);
 	device_preset_button_.setSize(BUTTON_WIDTH, BUTTON_WIDTH);
+	device_preset_button_.setEdgeIndent(0);
+	device_preset_button_.setColour(DrawableButton::backgroundOnColourId, Colours::transparentBlack); // The look and feel fills toggled-on buttons
+	device_preset_button_.setTitle(TRANS("Device presets"));
+	device_preset_button_.setWantsKeyboardFocus(true);
 	device_preset_button_.addListener(this);
+	updateDevicePresetButton();
 	addToolbarButton(&device_preset_button_);
 	addToolbarButton(&settings_button_);
 
@@ -78,68 +84,57 @@ FxMainWindow::FxMainWindow() : power_button_(L"powerButton"), resize_button_(L"r
 	setContentOverlap(4);
 }
 
-FxMainWindow::DevicePresetButton::DevicePresetButton() : Button("devicePresetsButton")
+namespace
 {
-	setMouseCursor(MouseCursor::PointingHandCursor);
-	setWantsKeyboardFocus(true);
-	setTitle(TRANS("Device presets"));
-	updateState();
+	// Chain link for the device presets toggle: two links joined when on, pulled apart with break
+	// marks when off. Drawn along the diagonal in a fixed BUTTON_WIDTH frame, so both states scale alike.
+	std::unique_ptr<Drawable> createLinkImage(bool on, Colour colour, float size)
+	{
+		auto to_frame = AffineTransform::rotation(-MathConstants<float>::pi / 4.0f).translated(size / 2.0f, size / 2.0f);
+		constexpr float link_length = 8.6f;
+		constexpr float link_height = 6.0f;
+		auto offset = on ? 2.8f : 5.5f; // Off: a 2 px gap, ends kept inside the button
+
+		Path links;
+		links.addRoundedRectangle(-offset - link_length / 2.0f, -link_height / 2.0f, link_length, link_height, link_height / 2.0f);
+		links.addRoundedRectangle(offset - link_length / 2.0f, -link_height / 2.0f, link_length, link_height, link_height / 2.0f);
+
+		Path shape;
+		PathStrokeType(1.7f, PathStrokeType::curved, PathStrokeType::rounded).createStrokedPath(shape, links, to_frame);
+		if (!on)
+		{
+			Path marks, stroked_marks;
+			marks.startNewSubPath(0.0f, -4.6f);
+			marks.lineTo(0.0f, -6.8f);
+			marks.startNewSubPath(0.0f, 4.6f);
+			marks.lineTo(0.0f, 6.8f);
+			PathStrokeType(1.4f, PathStrokeType::curved, PathStrokeType::rounded).createStrokedPath(stroked_marks, marks, to_frame);
+			shape.addPath(stroked_marks);
+		}
+
+		auto path = std::make_unique<DrawablePath>();
+		path->setPath(shape);
+		path->setFill(colour);
+
+		// Transparent frame: DrawableButton fits the union of the children, so this fixes the scale
+		auto frame = std::make_unique<DrawableRectangle>();
+		frame->setRectangle(Parallelogram<float>(juce::Rectangle<float>(0.0f, 0.0f, size, size)));
+		frame->setFill(Colours::transparentBlack);
+		frame->setStrokeThickness(0.0f);
+
+		auto image = std::make_unique<DrawableComposite>();
+		image->addChild(std::move(frame));
+		image->addChild(std::move(path));
+		return image;
+	}
 }
 
-void FxMainWindow::DevicePresetButton::updateState()
+void FxMainWindow::updateDevicePresetButton()
 {
 	auto on = FxController::getInstance().isDevicePresetsEnabled();
-	setToggleState(on, NotificationType::dontSendNotification);
-	setTooltip(on ? TRANS("Device presets: on. Each output device keeps its own preset, and switching devices loads it. Click to turn off.")
+	device_preset_button_.setToggleState(on, NotificationType::dontSendNotification);
+	device_preset_button_.setTooltip(on ? TRANS("Device presets: on. Each output device keeps its own preset, and switching devices loads it. Click to turn off.")
 		: TRANS("Device presets: off. Switching devices keeps the current preset. Click to turn on."));
-	repaint();
-}
-
-void FxMainWindow::DevicePresetButton::paintButton(Graphics& g, bool highlighted, bool down)
-{
-	auto on = getToggleState();
-	Colour colour;
-	if (on)
-		colour = Colour(FXCOLOR(ImageButton)).withAlpha(1.0f);
-	else if (highlighted || down)
-		colour = Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f);
-	else
-		colour = Colour(FXCOLOR(DefaultText)).withAlpha(0.8f);
-	if (on && (highlighted || down))
-		colour = colour.brighter(0.25f);
-
-	// Chain link: two links joined when on, pulled apart with break marks when off. Drawn along
-	// the diagonal, sized to fill the button like the power icon.
-	auto centre = getLocalBounds().toFloat().getCentre();
-	auto to_button = AffineTransform::rotation(-MathConstants<float>::pi / 4.0f).translated(centre);
-	constexpr float link_length = 8.6f;
-	constexpr float link_height = 6.0f;
-	auto offset = on ? 2.8f : 5.5f; // Off: a 2 px gap, ends kept inside the button
-	auto stroke = PathStrokeType(1.7f, PathStrokeType::curved, PathStrokeType::rounded);
-
-	Path links;
-	links.addRoundedRectangle(-offset - link_length / 2.0f, -link_height / 2.0f, link_length, link_height, link_height / 2.0f);
-	links.addRoundedRectangle(offset - link_length / 2.0f, -link_height / 2.0f, link_length, link_height, link_height / 2.0f);
-	links.applyTransform(to_button);
-	g.setColour(colour);
-	g.strokePath(links, stroke);
-
-	if (!on)
-	{
-		Path marks;
-		marks.startNewSubPath(0.0f, -4.6f);
-		marks.lineTo(0.0f, -6.8f);
-		marks.startNewSubPath(0.0f, 4.6f);
-		marks.lineTo(0.0f, 6.8f);
-		marks.applyTransform(to_button);
-		g.strokePath(marks, PathStrokeType(1.4f, PathStrokeType::curved, PathStrokeType::rounded));
-	}
-
-	if (hasKeyboardFocus(false))
-	{
-		g.setColour(Colour(FXCOLOR(HighlightedText)).withAlpha(0.4f));
-		g.drawRoundedRectangle(getLocalBounds().toFloat().expanded(0.0f), 3.0f, 1.0f);
-	}
 }
 
 FxMainWindow::~FxMainWindow()
@@ -249,6 +244,16 @@ void FxMainWindow::setLookAndFeel()
 	settings_hover_image_ = Drawable::createFromImageData(BinaryData::settings_svg, BinaryData::settings_svgSize);
 	settings_hover_image_->replaceColour(icon_grey, Colour(FXCOLOR(ImageButton)).withAlpha(1.0f));
 	settings_button_.setImages(settings_image_.get(), settings_hover_image_.get());
+
+	// Device presets link: text colour when off, accent when on; brighter on hover like the gear
+	const auto link_off = Colour(FXCOLOR(DefaultText)).withAlpha(0.8f);
+	const auto link_on = Colour(FXCOLOR(ImageButton)).withAlpha(1.0f);
+	link_off_image_ = createLinkImage(false, link_off, BUTTON_WIDTH);
+	link_off_hover_image_ = createLinkImage(false, Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f), BUTTON_WIDTH);
+	link_on_image_ = createLinkImage(true, link_on, BUTTON_WIDTH);
+	link_on_hover_image_ = createLinkImage(true, link_on.brighter(0.25f), BUTTON_WIDTH);
+	device_preset_button_.setImages(link_off_image_.get(), link_off_hover_image_.get(), link_off_hover_image_.get(), nullptr,
+		link_on_image_.get(), link_on_hover_image_.get(), link_on_hover_image_.get(), nullptr);
 
 	minimize_image_ = Drawable::createFromImageData(FXIMAGE(MinimizeWindowButton), FXIMAGESIZE(MinimizeWindowButton));
 	minimize_hover_image_ = Drawable::createFromImageData(FXIMAGE(MinimizeWindowButtonHover), FXIMAGESIZE(MinimizeWindowButtonHover));
@@ -387,7 +392,7 @@ void FxMainWindow::buttonClicked(Button* button)
 	{
 		auto& controller = FxController::getInstance();
 		controller.setDevicePresetsEnabled(!controller.isDevicePresetsEnabled());
-		device_preset_button_.updateState();
+		updateDevicePresetButton();
 	}
 	else if (button == &resize_button_)
 	{

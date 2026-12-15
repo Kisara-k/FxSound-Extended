@@ -53,17 +53,8 @@ public:
 private:
     static constexpr int BUTTON_WIDTH = 18;
 
-    // Title bar toggle for device presets: chain link (broken when off), in the accent colour when on
-    class DevicePresetButton : public Button
-    {
-    public:
-        DevicePresetButton();
-        void updateState();
-    private:
-        void paintButton(Graphics& g, bool highlighted, bool down) override;
-    };
-
-
+    // Title bar toggle for device presets: chain link (broken when off), accent when on
+    void updateDevicePresetButton();
     void showSettings();
     void buttonClicked(Button* button) override;
     void mouseEnter(const MouseEvent&) override;
@@ -79,11 +70,15 @@ private:
     DrawableButton resize_button_;
     DrawableButton minimize_button_;
     DrawableButton settings_button_;
-    DevicePresetButton device_preset_button_;
+    DrawableButton device_preset_button_;
     BubbleMessageComponent help_bubble_;
 
     std::unique_ptr<Drawable> settings_image_;
     std::unique_ptr<Drawable> settings_hover_image_;
+    std::unique_ptr<Drawable> link_off_image_;
+    std::unique_ptr<Drawable> link_off_hover_image_;
+    std::unique_ptr<Drawable> link_on_image_;
+    std::unique_ptr<Drawable> link_on_hover_image_;
     std::unique_ptr<Drawable> resize_image_;
     std::unique_ptr<Drawable> resize_hover_image_;
     std::unique_ptr<Drawable> minimize_image_;
