@@ -407,7 +407,7 @@ FxSettingsDialog::PresetsSettingsPane::PresetsSettingsPane() : SettingsPane("Pre
 
 	list_.setRowHeight(ROW_HEIGHT);
 	list_.setMultipleSelectionEnabled(true);
-	list_.setClickingTogglesRowSelection(true); // Click rows to pick several, like check boxes
+	// Standard list selection: click selects one, Ctrl-click adds or removes, Shift-click selects a range, Ctrl+A all
 	list_.setColour(ListBox::backgroundColourId, Colour(FXCOLOR(DefaultFill)).withAlpha(1.0f));
 	list_.setColour(ListBox::outlineColourId, Colour(FXCOLOR(MenuBackground)).withAlpha(1.0f));
 	list_.setOutlineThickness(1);
@@ -532,23 +532,11 @@ void FxSettingsDialog::PresetsSettingsPane::paintListBoxItem(int row, Graphics& 
 		g.fillRect(0, 0, width, height);
 	}
 
-	// Check box
-	auto box = juce::Rectangle<float>(10.0f, (height - 14) / 2.0f, 14.0f, 14.0f);
 	if (selected)
 	{
+		// Accent bar at the left edge marks selected rows
 		g.setColour(accent);
-		g.fillRoundedRectangle(box, 3.0f);
-		Path tick;
-		tick.startNewSubPath(box.getX() + 3.0f, box.getCentreY());
-		tick.lineTo(box.getX() + 6.0f, box.getBottom() - 3.5f);
-		tick.lineTo(box.getRight() - 3.0f, box.getY() + 3.5f);
-		g.setColour(Colours::white);
-		g.strokePath(tick, PathStrokeType(1.8f));
-	}
-	else
-	{
-		g.setColour(dim.withAlpha(0.7f));
-		g.drawRoundedRectangle(box, 3.0f, 1.2f);
+		g.fillRect(0, 0, 3, height);
 	}
 
 	// Tags on the right: hidden, modified, own preset
@@ -566,12 +554,24 @@ void FxSettingsDialog::PresetsSettingsPane::paintListBoxItem(int row, Graphics& 
 
 	g.setFont(theme.getNormalFont().withHeight(14.0f));
 	g.setColour(preset.hidden ? dim.withAlpha(0.7f) : text);
-	g.drawText(preset.name, juce::Rectangle<int>(34, 0, width - 34 - 150, height), Justification::centredLeft, true);
+	g.drawText(preset.name, juce::Rectangle<int>(14, 0, width - 14 - 150, height), Justification::centredLeft, true);
 }
 
 void FxSettingsDialog::PresetsSettingsPane::selectedRowsChanged(int)
 {
 	refreshListButtons();
+}
+
+void FxSettingsDialog::PresetsSettingsPane::deleteKeyPressed(int)
+{
+	// Delete key works like the Delete button (it asks first)
+	if (delete_button_.isEnabled())
+		delete_button_.triggerClick();
+}
+
+void FxSettingsDialog::PresetsSettingsPane::backgroundClicked(const MouseEvent&)
+{
+	list_.deselectAllRows();
 }
 
 StringArray FxSettingsDialog::PresetsSettingsPane::getSelectedNames(bool user_presets_only) const
@@ -806,7 +806,7 @@ void FxSettingsDialog::PresetsSettingsPane::setText()
 	}
 
 	list_title_.setText(TRANS("All presets"), NotificationType::dontSendNotification);
-	list_hint_.setText(TRANS("Click to select several. Hidden presets stay out of the main window and tray menu."), NotificationType::dontSendNotification);
+	list_hint_.setText(TRANS("Ctrl-click or Shift-click to select several. Hidden presets stay out of the main window and tray menu."), NotificationType::dontSendNotification);
 	hide_button_.setButtonText(TRANS("Hide"));
 	show_button_.setButtonText(TRANS("Show"));
 	delete_button_.setButtonText(TRANS("Delete"));

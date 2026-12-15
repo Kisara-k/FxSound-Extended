@@ -133,6 +133,8 @@ private:
 		int getNumRows() override;
 		void paintListBoxItem(int row, Graphics& g, int width, int height, bool selected) override;
 		void selectedRowsChanged(int last_row_selected) override;
+		void deleteKeyPressed(int last_row_selected) override;
+		void backgroundClicked(const MouseEvent&) override;
 		String getNameForRow(int row) override;
 
 		void refresh();
