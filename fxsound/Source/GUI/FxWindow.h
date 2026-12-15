@@ -44,6 +44,8 @@ public:
 	void addToDesktop(int window_style_flags, void* native_window_to_attach_to = nullptr) override;
 #endif
 	void setContent(Component* content);
+	// Pixels the content may rise into the empty lower edge of the title bar (below its buttons)
+	void setContentOverlap(int overlap) { content_overlap_ = overlap; }
 	virtual void closeButtonPressed() = 0;
 
 	void startLogoAnimation();
@@ -114,6 +116,7 @@ protected:
 	};
 
 	Component* content_;
+	int content_overlap_ = 0;
 	TitleBar title_bar_;
     
     bool draw_shadow_;

@@ -69,11 +69,13 @@ FxMainWindow::FxMainWindow() : power_button_(L"powerButton"), resize_button_(L"r
 	addToolbarButton(&minimize_button_);
 	addToolbarButton(&resize_button_);
 	addToolbarButton(&power_button_);
-	addToolbarButton(&settings_button_);
-
 	device_preset_button_.setSize(BUTTON_WIDTH, BUTTON_WIDTH);
 	device_preset_button_.addListener(this);
 	addToolbarButton(&device_preset_button_);
+	addToolbarButton(&settings_button_);
+
+	// The title bar's lower edge is empty below its buttons: let the main panel start there
+	setContentOverlap(4);
 }
 
 FxMainWindow::DevicePresetButton::DevicePresetButton() : Button("devicePresetsButton")

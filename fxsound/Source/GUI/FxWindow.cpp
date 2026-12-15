@@ -90,14 +90,14 @@ void FxWindow::setContent(Component* content)
 		addAndMakeVisible(content);
 	}
 
-	content_->setBounds(shadow_width_, title_bar_.getBottom() + 1, content_->getWidth(), content_->getHeight());
+	content_->setBounds(shadow_width_, title_bar_.getBottom() + 1 - content_overlap_, content_->getWidth(), content_->getHeight());
 	if (x >= 0 && y >= 0)
 	{
-		setBounds(x-shadow_width_, y-shadow_width_, content_->getWidth() + shadow_width_*2, content_->getHeight() + title_bar_.getHeight() + FxTheme::WINDOW_CORNER_RADIUS + shadow_width_*2);
+		setBounds(x-shadow_width_, y-shadow_width_, content_->getWidth() + shadow_width_*2, content_->getHeight() + title_bar_.getHeight() - content_overlap_ + FxTheme::WINDOW_CORNER_RADIUS + shadow_width_*2);
 	}
 	else
 	{
-		setSize(content_->getWidth() + shadow_width_*2, content_->getHeight() + title_bar_.getHeight() + FxTheme::WINDOW_CORNER_RADIUS + shadow_width_*2);
+		setSize(content_->getWidth() + shadow_width_*2, content_->getHeight() + title_bar_.getHeight() - content_overlap_ + FxTheme::WINDOW_CORNER_RADIUS + shadow_width_*2);
 	}
 }
 
@@ -164,7 +164,7 @@ void FxWindow::resized()
 	title_bar_.setBounds(FxTheme::WINDOW_CORNER_RADIUS + shadow_width_, shadow_width_, getWidth() - FxTheme::WINDOW_CORNER_RADIUS*2 - shadow_width_*2, title_bar_.getHeight());
 	if (content_ != nullptr)
 	{
-		content_->setBounds(shadow_width_, title_bar_.getBottom() + 1, content_->getWidth(), content_->getHeight());
+		content_->setBounds(shadow_width_, title_bar_.getBottom() + 1 - content_overlap_, content_->getWidth(), content_->getHeight());
 	}
 }
 
