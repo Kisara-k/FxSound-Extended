@@ -65,6 +65,8 @@ private:
 	void updatePresetGrid();
 	void updateOutputGrid();
 	void updateGridRows();
+	void showPresetMenu(int preset_index, Component& tile);
+	void promptPresetName(bool rename, juce::Rectangle<int> anchor);
 	int getGridHeight() const;
 	int getDesiredHeight() const;
 

@@ -37,7 +37,7 @@ Status: `planned`, `active`, `done`. Each milestone leaves the repository workin
 ## Milestone M4 (branch `feat/preset-tiles`)
 - [ ] T10 Compact title bar: height, logo size and dimming, icon sizes, no separator - needs: -; done when: AC11; verify: screenshots (dark verified; light open)
 - [x] T11 Model and controller: hidden flag and setting, undo any preset, delete several, no limit, filtered tray and shortcuts - needs: -; done when: builds; verify: build
-- [ ] T12 `FxTileGrid` and Pro view tiles, up to four rows; Lite combo filtered - needs: T11; done when: AC12; verify: run, screenshots (selection, growth and shrink verified; undo of a non-selected preset open)
+- [ ] T12 `FxTileGrid` and Pro view tiles, up to four rows; Lite combo filtered - needs: T11; done when: AC12; verify: run, screenshots (selection, growth and shrink, star, "+" prompt, device switch verified; right-click menu, typing a name and undo of a non-selected preset open)
 - [ ] T13 Settings Presets page: multi-select list with Hide, Show, Delete - needs: T11; done when: AC13, AC14; verify: run, screenshots, restart (hide, show, restart verified; mouse multi-select, Delete and tray menu open)
 
 ## Checkpoints

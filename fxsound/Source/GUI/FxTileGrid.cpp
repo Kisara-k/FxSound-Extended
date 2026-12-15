@@ -105,10 +105,6 @@ void FxTileGrid::resized()
 
 void FxTileGrid::lookAndFeelChanged()
 {
-	for (auto* tile : tiles_)
-	{
-		tile->updateUndoImages();
-	}
 	layoutTiles(); // Fonts change with the language
 	repaint();
 }
@@ -168,24 +164,22 @@ void FxTileGrid::layoutTiles()
 	viewport_.setScrollBarsShown(height > viewport_.getHeight(), false, true, false);
 }
 
+Component* FxTileGrid::getTileComponent(int id) const
+{
+	for (auto* tile : tiles_)
+	{
+		if (tile->getTile().id == id)
+			return tile;
+	}
+	return nullptr;
+}
+
 //==============================================================================
 FxTileGrid::TileButton::TileButton(FxTileGrid& owner, const Tile& tile)
-	: Button(tile.text), owner_(owner), undo_button_("undoButton", DrawableButton::ButtonStyle::ImageFitted)
+	: Button(tile.text), owner_(owner)
 {
 	setMouseCursor(MouseCursor::PointingHandCursor);
 	setWantsKeyboardFocus(true);
-
-	undo_button_.setMouseCursor(MouseCursor::PointingHandCursor);
-	undo_button_.setTooltip(TRANS("Undo Preset Changes"));
-	undo_button_.setTitle(TRANS("Undo Preset Changes"));
-	undo_button_.onClick = [this]() {
-		if (owner_.onUndo)
-		{
-			owner_.onUndo(tile_.id);
-		}
-	};
-	addChildComponent(undo_button_);
-	updateUndoImages();
 
 	update(tile);
 }
@@ -194,43 +188,55 @@ void FxTileGrid::TileButton::update(const Tile& tile)
 {
 	tile_ = tile;
 	setName(tile.text);
-	setTooltip(tile.text); // Full name when a fixed-width tile cuts it short
-	setTitle(tile.text + (tile.modified ? String(", ") + TRANS("modified") : String()));
+	// Full name when a fixed-width tile cuts it short, or the action's description
+	setTooltip(tile.tooltip.isNotEmpty() ? tile.tooltip : tile.text);
+	setTitle(tile.tooltip.isNotEmpty() ? tile.tooltip : tile.text + (tile.modified ? String(", ") + TRANS("unsaved changes") : String()));
 	setToggleState(tile.selected, NotificationType::dontSendNotification);
 	setEnabled(tile.available);
-	undo_button_.setVisible(tile.modified);
-	resized();
 	repaint();
 }
 
 int FxTileGrid::TileButton::getPreferredWidth() const
 {
-	auto width = textWidth(tile_.text) + PADDING * 2;
-	if (tile_.modified)
+	if (tile_.action)
 	{
-		width += UNDO_SIZE + 4;
+		return ACTION_WIDTH;
 	}
+
+	auto width = textWidth(tile_.modified ? tile_.text + " *" : tile_.text) + PADDING * 2;
 	return jmax(56, width);
-}
-
-void FxTileGrid::TileButton::updateUndoImages()
-{
-	undo_image_ = Drawable::createFromImageData(FXIMAGE(RestoreDefaultsButton), FXIMAGESIZE(RestoreDefaultsButton));
-	undo_hover_image_ = Drawable::createFromImageData(FXIMAGE(RestoreDefaultsButtonHover), FXIMAGESIZE(RestoreDefaultsButtonHover));
-	undo_button_.setImages(undo_image_.get(), undo_hover_image_.get());
-}
-
-void FxTileGrid::TileButton::resized()
-{
-	undo_button_.setBounds(getWidth() - PADDING + 4 - UNDO_SIZE - 4, (getHeight() - UNDO_SIZE) / 2, UNDO_SIZE, UNDO_SIZE);
 }
 
 void FxTileGrid::TileButton::clicked()
 {
-	if (owner_.onSelect && !tile_.selected)
+	if (owner_.onSelect && (tile_.action || !tile_.selected))
 	{
 		owner_.onSelect(tile_.id);
 	}
+}
+
+void FxTileGrid::TileButton::mouseDown(const MouseEvent& e)
+{
+	if (e.mods.isPopupMenu())
+	{
+		if (owner_.onContextMenu && !tile_.action && isEnabled())
+		{
+			owner_.onContextMenu(tile_.id, *this);
+		}
+		return; // A right click opens the menu; it doesn't choose the tile
+	}
+
+	Button::mouseDown(e);
+}
+
+void FxTileGrid::TileButton::mouseUp(const MouseEvent& e)
+{
+	if (e.mods.isPopupMenu())
+	{
+		return;
+	}
+
+	Button::mouseUp(e);
 }
 
 void FxTileGrid::TileButton::paintButton(Graphics& g, bool highlighted, bool down)
@@ -261,13 +267,33 @@ void FxTileGrid::TileButton::paintButton(Graphics& g, bool highlighted, bool dow
 		text_colour = Colour(FXCOLOR(HighlightedText));
 	else
 		text_colour = Colour(FXCOLOR(DefaultText));
-	g.setColour(text_colour.withAlpha(enabled ? 1.0f : 0.4f));
-	g.setFont(tileFont());
+	text_colour = text_colour.withAlpha(enabled ? 1.0f : 0.4f);
 
+	if (tile_.action)
+	{
+		// Plus sign drawn as strokes so it is centred in any font
+		auto centre = bounds.getCentre();
+		auto arm = 6.0f;
+		g.setColour(text_colour);
+		g.drawLine(centre.x - arm, centre.y, centre.x + arm, centre.y, 1.6f);
+		g.drawLine(centre.x, centre.y - arm, centre.x, centre.y + arm, 1.6f);
+		return;
+	}
+
+	g.setFont(tileFont());
 	auto text_area = getLocalBounds().reduced(PADDING, 0);
 	if (tile_.modified)
 	{
-		text_area.removeFromRight(UNDO_SIZE + 4);
+		// Star for unsaved changes, in the accent colour, right after the name
+		auto star_width = textWidth(" *");
+		auto name_width = jmin(textWidth(tile_.text), text_area.getWidth() - star_width);
+		g.setColour(text_colour);
+		g.drawFittedText(tile_.text, text_area.withWidth(name_width), Justification::centredLeft, 1, 0.9f);
+		g.setColour(accent.withAlpha(enabled ? 1.0f : 0.4f));
+		g.drawText(" *", text_area.withX(text_area.getX() + name_width).withWidth(star_width), Justification::centredLeft, false);
+		return;
 	}
+
+	g.setColour(text_colour);
 	g.drawFittedText(tile_.text, text_area, Justification::centredLeft, 1, 0.9f);
 }

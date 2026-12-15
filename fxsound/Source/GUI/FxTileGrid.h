@@ -22,7 +22,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //==============================================================================
 // Always-visible choice list: a wrapping grid of selectable text tiles that scrolls vertically when
-// the tiles need more rows than fit. A tile can carry an undo icon (unsaved changes).
+// the tiles need more rows than fit. A modified tile shows a star; an action tile (such as "+") runs
+// onSelect on every click; right-clicking a tile runs onContextMenu.
 class FxTileGrid : public Component
 {
 public:
@@ -31,8 +32,10 @@ public:
 		int id = 0;
 		String text;
 		bool selected = false;
-		bool modified = false;  // Shows the undo icon
+		bool modified = false;  // Shows a star after the text (unsaved changes)
 		bool available = true;  // Unavailable tiles are drawn dimmed and can't be chosen
+		bool action = false;    // A command tile, not a choice: compact, never selected
+		String tooltip;
 	};
 
 	static constexpr int TILE_HEIGHT = 28;
@@ -48,7 +51,8 @@ public:
 	void scrollToSelected();
 
 	std::function<void(int id)> onSelect;
-	std::function<void(int id)> onUndo;
+	std::function<void(int id, Component& tile)> onContextMenu;
+	Component* getTileComponent(int id) const;
 
 	void resized() override;
 	void lookAndFeelChanged() override;
@@ -63,21 +67,18 @@ private:
 		void update(const Tile& tile);
 		int getPreferredWidth() const;
 		const Tile& getTile() const { return tile_; }
-		void updateUndoImages();
-		void resized() override;
 
 	private:
 		static constexpr int PADDING = 11;
-		static constexpr int UNDO_SIZE = 16;
+		static constexpr int ACTION_WIDTH = 36;
 
 		void paintButton(Graphics& g, bool highlighted, bool down) override;
 		void clicked() override;
+		void mouseDown(const MouseEvent& e) override;
+		void mouseUp(const MouseEvent& e) override;
 
 		FxTileGrid& owner_;
 		Tile tile_;
-		DrawableButton undo_button_;
-		std::unique_ptr<Drawable> undo_image_;
-		std::unique_ptr<Drawable> undo_hover_image_;
 	};
 
 	void layoutTiles();

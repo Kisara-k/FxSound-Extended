@@ -55,8 +55,8 @@ updates, donate). The dialog rebuilds its content asynchronously on a theme, acc
 change, so every control picks up the new colours.
 
 ## Preset and device tiles (fork)
-`FxTileGrid` (own file) is a scrollable, wrapping grid of selectable text tiles with an optional
-per-tile undo icon, laid out by text width or in fixed columns; `FxProView` uses one for presets and
+`FxTileGrid` (own file) is a scrollable, wrapping grid of selectable text tiles (a star marks unsaved
+changes; action tiles such as "+" fire on every click; right-click calls `onContextMenu`), laid out by text width or in fixed columns; `FxProView` uses one for presets and
 one (two columns) for output devices in place of the two combo boxes (the Lite view keeps its combo
 boxes). Both grids share one height, the rows the fuller one needs, from one to four, then they
 scroll; `FxProView::onHeightChanged` makes the main window refit. `FxModel::Preset` carries a `hidden` flag that
@@ -64,7 +64,10 @@ scroll; `FxProView::onHeightChanged` makes the main window refit. `FxModel::Pres
 preset list loads, and keeps in step on rename, delete and reset. Every preset enumeration meant
 for quick selection (tiles, Lite combo, tray menu, next/previous shortcuts) skips hidden presets
 except the selected one. `FxController::undoPreset(index)` undoes any preset: for a non-selected one
-it only deletes its auto-save and clears its flag. The user-preset limit is removed.
+it only deletes its auto-save and clears its flag. The user-preset limit is removed. A preset tile's
+right-click menu (save, save as new, undo, rename, hide, delete) and the "+" tile live in
+`FxProView`; save-as-new and rename first select that preset, then ask for a name in a `CallOutBox`.
+Device tiles refresh their own highlight after `setOutput(index, false)`, which does not notify.
 
 ## Cross-cutting concerns
 Real-time safety in `dsp/` and `audiopassthru/` (SPEC N1). No logging framework; diagnostics through
